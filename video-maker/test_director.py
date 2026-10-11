@@ -23,3 +23,7 @@ print("ok")
 m = norm({"layout": "quiz", "title": "*Next* step", "question": "Light *inside* a drop?", "options": ["a", "*b*"], "answer": 1, "narration": "What *happens*?"})
 assert m["question"] == "Light inside a drop?" and m["options"][1] == "b" and m["narration"] == "What happens?" and m["title"] == "Next step"
 print("ok")
+# style notes the model copies into labels are dropped
+m = norm({"layout": "mindmap", "title": "Source & Filter", "center": "Your Voice", "nodes": ["Pitch (Orange)", "Timbre (orange)", "Vocal Tract"], "narration": "Your voice has a source (highlighted) and a filter."})
+assert m["nodes"][:2] == ["Pitch", "Timbre"] and "(highlighted)" not in m["narration"], m
+print("ok")

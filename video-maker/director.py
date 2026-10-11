@@ -190,7 +190,8 @@ def norm(s):
     s["mood"] = s.get("mood") if s.get("mood") in MOODS else "happy"
     s["icon"] = s.get("icon") if s.get("icon") in ICONS else "spark"
     def plain(v):                                          # the LLM sometimes adds *emphasis*: it would be shown and spoken
-        if isinstance(v, str): return v.replace("*", "")
+        # ...and copies style notes into labels ("Pitch (Orange)") because the prompt says accents are drawn in orange
+        if isinstance(v, str): return re.sub(r"\s*\((?:orange|red|green|blue|yellow|purple|pink|gr[ae]y|highlighted?|bold|accent)\)", "", v.replace("*", ""), flags=re.I)
         if isinstance(v, list): return [plain(x) for x in v]
         if isinstance(v, dict): return {k: plain(x) for k, x in v.items()}
         return v

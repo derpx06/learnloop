@@ -59,9 +59,9 @@ if A.classroom:
     TOPIC, SOURCE, SPOKEN = classroom_source(A.classroom, A.scene)
 else:
     TOPIC, SOURCE, SPOKEN = A.topic, "", 0
-if A.scene:   # one scene: a mini explainer about half as long as the scene's own narration (~2.5 words/s), 20-50 s
-    SECONDS = A.seconds or max(20, min(50, round(SPOKEN / 2.5 * 0.5)))
-    N = A.scenes or (3 if SECONDS < 30 else 4 if SECONDS < 42 else 5)
+if A.scene:   # one scene: the video replaces the slide, so it says at least as much — its narration's length (~2.5 words/s), 45-90 s
+    SECONDS = A.seconds or max(45, min(90, round(SPOKEN / 2.5)))
+    N = A.scenes or (4 if SECONDS < 55 else 5 if SECONDS < 70 else 6 if SECONDS < 82 else 7)
 else:
     SECONDS, N = A.seconds or 20, A.scenes or 4
 
