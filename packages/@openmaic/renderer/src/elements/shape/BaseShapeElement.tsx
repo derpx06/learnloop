@@ -1,4 +1,5 @@
 'use client';
+import { fontStack } from '../../utils/element';
 
 import { useRef, type ReactNode } from 'react';
 import type { PPTShapeElement, ShapeText } from '@openmaic/dsl';
@@ -174,7 +175,7 @@ export function BaseShapeElement({ elementInfo, renderLabel }: BaseShapeElementP
             filter: shadowStyle ? `drop-shadow(${shadowStyle})` : '',
             transform: flipStyle,
             color: text.defaultColor,
-            fontFamily: text.defaultFontName,
+            fontFamily: fontStack(text.defaultFontName),
           }}
         >
           {(() => {

@@ -114,3 +114,15 @@ export const getLineElementPath = (element: PPTLineElement) => {
   }
   return `M${start} L${end}`;
 };
+
+/**
+ * A slide font with a fallback: generated slides name fonts many machines lack (the default "Microsoft YaHei" is
+ * Windows-only), and a bare unknown family makes the browser fall back to its serif default. The app's own Inter
+ * and the system sans fonts come next, so text keeps a clean sans look everywhere.
+ */
+export function fontStack(name?: string | null): string {
+  const fallback = '"Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif';
+  const n = name?.trim();
+  if (!n) return fallback;
+  return `${/[,"']/.test(n) ? n : `"${n}"`}, ${fallback}`;
+}

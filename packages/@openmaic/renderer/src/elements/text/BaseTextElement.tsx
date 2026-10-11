@@ -1,4 +1,5 @@
 'use client';
+import { fontStack } from '../../utils/element';
 
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 import type { PPTTextElement } from '@openmaic/dsl';
@@ -85,7 +86,7 @@ export function BaseTextElement({ elementInfo, target, renderContent }: BaseText
             letterSpacing:
               elementInfo.wordSpace !== undefined ? `${elementInfo.wordSpace}px` : undefined,
             color: elementInfo.defaultColor,
-            fontFamily: elementInfo.defaultFontName,
+            fontFamily: fontStack(elementInfo.defaultFontName),
             writingMode: elementInfo.vertical ? 'vertical-rl' : 'horizontal-tb',
             ...(elementInfo.paragraphSpace !== undefined
               ? ({ '--paragraphSpace': `${elementInfo.paragraphSpace}px` } as CSSProperties)
