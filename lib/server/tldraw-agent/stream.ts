@@ -37,6 +37,19 @@ This is the learner's own open whiteboard in LearnLoop, not tied to any course. 
 The user is a learner studying the course "${course.name}" in LearnLoop, and this whiteboard belongs to that course. When they ask you to explain, sketch or summarize something, ground it in this course and draw it so it teaches: clear labels, simple diagrams, one idea at a time.${about}`;
 }
 
+/**
+ * The mascot speaks the agent's `message` actions aloud (components/whiteboard/use-spoken-replies.ts), so the
+ * explanation has to live in them: left to itself the model draws the content and says only a closing line.
+ */
+const VOICE_SECTION = `## Speaking
+
+The learner HEARS every \`message\` action: a friendly tutor mascot speaks it aloud while you draw. So explain the whole topic out loud, not only in drawn text:
+- Start with one short message that says what you are about to show.
+- For each step or part you draw, add a short message (one to three plain sentences) that introduces it and says what it means, right before or after you draw it.
+- End with a short message that sums up the main idea in one or two sentences.
+- Write messages as natural speech: no markdown, bullet points, symbols, emoji or code fences; spell out formulas in words.
+- Keep drawn labels short; the detail belongs in what you say.`;
+
 /** Models often wrap JSON in a ```json fence (sometimes after a sentence) even when told not to: start after it. */
 function stripCodeFence(text: string): string {
   const fence = text.match(/```(?:json)?[^\n]*\n/i);
@@ -57,7 +70,10 @@ export async function* streamWhiteboardActions(
   const { model, thinkingConfig } = await resolveModelFromRequest(req, {}, 'chat-adapter');
 
   const messages: ModelMessage[] = [
-    { role: 'system', content: `${buildSystemPrompt(prompt)}\n\n${courseSection(course)}` },
+    {
+      role: 'system',
+      content: `${buildSystemPrompt(prompt)}\n\n${courseSection(course)}\n\n${VOICE_SECTION}`,
+    },
     ...buildMessages(prompt),
   ];
 
