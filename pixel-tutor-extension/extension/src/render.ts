@@ -233,7 +233,12 @@ function attachLayoutCheck() {
 	let timer: ReturnType<typeof setTimeout> | null = null
 	const schedule = () => {
 		if (timer) clearTimeout(timer)
-		timer = setTimeout(containOverflowingContent, 150)
+		// Unclip first so nothing is hidden, then grow the boxes that still
+		// overflow - in that order, since unclipping changes what overflows.
+		timer = setTimeout(() => {
+			unclipScrollers()
+			containOverflowingContent()
+		}, 150)
 	}
 	if (document.readyState === 'complete') schedule()
 	else window.addEventListener('load', schedule)
@@ -310,6 +315,121 @@ function attachRenderChecks() {
 	}
 	if (document.readyState === 'complete') run()
 	else window.addEventListener('load', run)
+}
+
+/**
+ * Makes the written document measurable from outside.
+ *
+ * The answer is shown in a frame that sizes itself to its content, which
+ * only works if the content's own height is what the document reports. A
+ * generated page that sets `height: 100%` on html/body instead reports the
+ * frame's *current* height - so the frame never grows past the height it
+ * started at, and the answer ends up clipped behind its own scrollbar
+ * (confirmed: multi-paragraph answers cut off mid-sentence). Forcing auto
+ * height breaks that circularity. Capping widths stops a long code line or
+ * wide table from scrolling the panel sideways.
+ */
+function normalizeForEmbedding() {
+	const style = document.createElement('style')
+	style.textContent = [
+		'html, body { height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; }',
+		'body { margin: 0; padding: 12px; box-sizing: border-box; }',
+		'img, canvas, svg, table, pre { max-width: 100%; }',
+	].join('\n')
+	;(document.head ?? document.documentElement).appendChild(style)
+}
+
+/**
+ * Removes every inner scroll region the generated page created.
+ *
+ * An answer is one message in a conversation; the thread is what scrolls, so
+ * nothing inside a message may hide content behind its own scrollbar. Models
+ * reach for `max-height` plus `overflow: auto` constantly, and the result is
+ * a message showing four lines of a twenty-line answer with a scrollbar the
+ * user then fights with while trying to scroll the conversation.
+ *
+ * Only elements that actually clip vertically are touched, and only on the
+ * vertical axis - a `pre` scrolling sideways for one long line is left alone,
+ * as is anything already laying out at its natural height.
+ */
+function unclipScrollers() {
+	if (!document.body) return
+	for (const el of Array.from(document.body.querySelectorAll('*')).slice(0, 3000)) {
+		if (!(el instanceof HTMLElement)) continue
+		// Chart.js owns its canvas's box; resizing it here fights the library.
+		if (el.tagName === 'CANVAS') continue
+		if (el.scrollHeight <= el.clientHeight + 1) continue
+		const style = getComputedStyle(el)
+		if (style.overflowY === 'visible') continue
+		el.style.setProperty('max-height', 'none', 'important')
+		el.style.setProperty('height', 'auto', 'important')
+		el.style.setProperty('overflow-y', 'visible', 'important')
+	}
+}
+
+/**
+ * How far down the page real content actually reaches, in document pixels.
+ *
+ * getBoundingClientRect() reports an element's laid-out position even when an
+ * ancestor clips it, so this still sees content that scrollHeight has hidden.
+ * Fixed-position elements are skipped: they're measured against the viewport,
+ * not the document, so they'd report a height that never settles.
+ */
+function contentExtent(): number {
+	let bottom = Math.ceil(document.body.getBoundingClientRect().bottom + window.scrollY)
+	for (const el of Array.from(document.body.querySelectorAll('*')).slice(0, 3000)) {
+		const style = getComputedStyle(el)
+		if (style.position === 'fixed' || style.display === 'none') continue
+		const r = el.getBoundingClientRect()
+		if (r.width === 0 && r.height === 0) continue
+		bottom = Math.max(bottom, Math.ceil(r.bottom + window.scrollY))
+	}
+	// Give back whatever bottom padding the body asked for.
+	return bottom + parseFloat(getComputedStyle(document.body).paddingBottom || '0')
+}
+
+/**
+ * Reports how tall the rendered content actually is, so the conversation
+ * panel can size this frame to its answer instead of boxing every result
+ * into one fixed height. Re-measured on mutations and font loads, because
+ * Chart.js, Mermaid and KaTeX all finish well after `load`.
+ */
+function attachHeightReporting() {
+	let last = -1
+	const report = () => {
+		if (!document.body) return
+		// scrollHeight alone can't be trusted: it reports the frame's own height
+		// whenever a generated page constrains html/body, and it misses content
+		// that escapes a clipping ancestor. contentExtent() measures where the
+		// deepest element actually ends, which survives both.
+		const height = Math.max(
+			document.documentElement.scrollHeight,
+			document.body.scrollHeight,
+			contentExtent()
+		)
+		if (Math.abs(height - last) < 2) return
+		last = height
+		window.parent.postMessage({ type: 'content-height', height }, '*')
+	}
+	let timer: ReturnType<typeof setTimeout> | null = null
+	const schedule = () => {
+		if (timer) clearTimeout(timer)
+		timer = setTimeout(report, 60)
+	}
+	if (document.readyState === 'complete') schedule()
+	else window.addEventListener('load', schedule)
+	void document.fonts?.ready.then(schedule)
+	document.fonts?.addEventListener('loadingdone', schedule)
+	new MutationObserver(schedule).observe(document.documentElement, {
+		childList: true,
+		subtree: true,
+		characterData: true,
+		attributes: true,
+	})
+	// Chart.js animates on first paint; a couple of late checks catch the
+	// settled size without polling forever.
+	setTimeout(report, 400)
+	setTimeout(report, 1200)
 }
 
 const MERMAID_BLOCK = /(<(div|pre)\b[^>]*\bclass\s*=\s*["'][^"']*\bmermaid\b[^"']*["'][^>]*>)([\s\S]*?)(<\/\2>)/gi
@@ -455,10 +575,12 @@ window.addEventListener('message', (event) => {
 	// content-script.ts's loadVisualization()), so this handler only ever
 	// runs once per page instance in practice, but it's written to not
 	// depend on that.
+	normalizeForEmbedding()
 	attachKeyForwarding()
 	attachErrorForwarding()
 	attachMathSafetyNet()
 	validateMermaid(mermaidSources)
 	attachLayoutCheck()
 	attachRenderChecks()
+	attachHeightReporting()
 })

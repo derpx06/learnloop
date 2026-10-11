@@ -88,6 +88,33 @@ describe('createStt', () => {
 		expect(cb.onEnd).toHaveBeenCalledTimes(1)
 	})
 
+	/**
+	 * The regression behind "I spoke a question and got a colour chart": Chrome
+	 * had shown the words back as interim text but never promoted them to
+	 * isFinal before recognition ended, so the transcript arrived empty and
+	 * generation fell through to the no-request path.
+	 */
+	it('delivers interim speech that was never marked final', async () => {
+		const cb = callbacks()
+		const stt = createStt(cb)
+		await stt.start()
+		FakeRecognition.last.say(0, [['what animal is this', false]])
+		expect(cb.onInterim).toHaveBeenLastCalledWith('what animal is this')
+		stt.stop()
+		expect(cb.onFinal).toHaveBeenCalledWith('what animal is this')
+		expect(cb.onEnd).toHaveBeenCalledTimes(1)
+	})
+
+	it('prefers the fuller transcript when a phrase is finalized mid-sentence', async () => {
+		const cb = callbacks()
+		const stt = createStt(cb)
+		await stt.start()
+		FakeRecognition.last.say(0, [['what animal', true]])
+		FakeRecognition.last.say(1, [['what animal', true], [' is this', false]])
+		stt.stop()
+		expect(cb.onFinal).toHaveBeenCalledWith('what animal is this')
+	})
+
 	it('abort() discards what was heard and still ends once', async () => {
 		const cb = callbacks()
 		const stt = createStt(cb)

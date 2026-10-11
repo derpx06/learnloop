@@ -47,7 +47,18 @@ describe('buildExtensionSystemPrompt', () => {
 		expect(prompt).toContain('/vendor/stepper/')
 	})
 
-	it('tells the model this is one-shot with no way to ask a clarifying question', () => {
-		expect(prompt).toMatch(/one-shot/i)
+	it('tells the model it cannot ask a clarifying question mid-answer', () => {
+		expect(prompt).toMatch(/never ask a clarifying question/i)
+	})
+
+	/**
+	 * Answers kept drifting into extra sections nobody asked for - a circled
+	 * photo plus "what animal is this?" came back as a colour breakdown with
+	 * related-species notes attached.
+	 */
+	it('tells the model to answer only what was asked', () => {
+		expect(prompt).toMatch(/ANSWER ONLY WHAT WAS ASKED/)
+		expect(prompt).toMatch(/colour palette|colour breakdown/i)
+		expect(prompt).toMatch(/related concepts/i)
 	})
 })

@@ -15,7 +15,7 @@ import { context, build } from 'esbuild'
  * one logical set of files). Removed; edit extension/vendor/ directly if a
  * vendored library ever needs updating.
  */
-const entryPoints = ['content-script', 'background', 'options', 'render']
+const entryPoints = ['content-script', 'background', 'options', 'render', 'offscreen']
 
 const options = {
 	entryPoints: entryPoints.map((name) => `extension/src/${name}.ts`),

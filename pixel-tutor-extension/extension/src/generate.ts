@@ -141,7 +141,14 @@ export async function generateVisualizationHtml(
 	transcript: string,
 	selection: Selection,
 	previousHtml?: string,
-	imageBase64?: string
+	imageBase64?: string,
+	/**
+	 * Earlier questions in this conversation, oldest first. Only the questions
+	 * - the latest answer is already carried by `previousHtml`, and resending
+	 * every earlier answer's full HTML would cost far more latency than the
+	 * context is worth.
+	 */
+	history?: string[]
 ): Promise<ExtensionCreateHtmlAction> {
 	if (!keys.gemini && !keys.groq) {
 		throw new Error('No API key set. Right-click the extension icon → Options to add one.')
@@ -165,8 +172,11 @@ export async function generateVisualizationHtml(
 		// already looking at (content-script.ts's showGeneratedVisualization) -
 		// when that's what's happening, the model should adjust what's there
 		// rather than starting over from the original circled element.
+		// Earlier turns, so a follow-up like "and the other one?" or "why?" has
+		// something to refer back to.
+		history?.length ? `Earlier questions in this conversation:\n${history.map((q) => `- ${q}`).join('\n')}` : null,
 		previousHtml
-			? `This is a follow-up request refining a visualization you already created for this same circled element - the user wants it adjusted, not rebuilt from scratch, unless they clearly ask for something different. Its current HTML:\n---\n${previousHtml}\n---`
+			? `This is a follow-up in the same conversation about the same circled element. Here is the HTML you produced for the previous question:\n---\n${previousHtml}\n---\nAnswer the new question below. If it asks to change what you just showed, adjust that; if it asks something new, answer the new thing - do not simply repeat the previous panel.`
 			: null,
 		// An empty request is the "just visualize it" shortcut (Enter without
 		// speaking): the circled content is the only context.

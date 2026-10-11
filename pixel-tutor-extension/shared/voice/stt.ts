@@ -73,7 +73,23 @@ function describeSttError(code: string | undefined): string {
 
 export function createStt(callbacks: SttCallbacks): SttEngineInstance {
 	let active: Recognition | null = null
+	/** Phrases Chrome has promoted to `isFinal`. */
 	let heard = ''
+	/**
+	 * The most complete transcript seen so far: the final phrases plus
+	 * whatever is still mid-sentence.
+	 *
+	 * Chrome only marks a phrase final once it decides the speaker has
+	 * stopped, and that can land *after* recognition ends - on the auto-send
+	 * silence timer, or the moment the user hits Enter or releases V. When it
+	 * does, `heard` is still empty even though the words were recognized and
+	 * displayed back to the user, so delivering only `heard` drops the
+	 * request entirely. That silent drop is what made a spoken "what animal
+	 * is this" come back as a colour-palette chart: the transcript reached
+	 * generation empty, and an empty request means "just visualize it", which
+	 * for a circled photo is a palette breakdown.
+	 */
+	let lastInterim = ''
 	let silenceTimer: ReturnType<typeof setTimeout> | undefined
 
 	return {
@@ -95,6 +111,7 @@ export function createStt(callbacks: SttCallbacks): SttEngineInstance {
 			recognition.interimResults = true
 			recognition.maxAlternatives = 1
 			heard = ''
+			lastInterim = ''
 
 			recognition.onresult = ({ resultIndex, results }) => {
 				let stillSpeaking = ''
@@ -108,7 +125,11 @@ export function createStt(callbacks: SttCallbacks): SttEngineInstance {
 						stillSpeaking += words
 					}
 				}
-				callbacks.onInterim?.((heard + stillSpeaking).trim())
+				// Each finalized phrase is stored with a trailing space, and Chrome
+				// often starts the next one with a leading space too - collapse the
+				// runs so neither the bubble nor the prompt shows double spacing.
+				lastInterim = (heard + stillSpeaking).replace(/\s+/g, ' ').trim()
+				callbacks.onInterim?.(lastInterim)
 
 				clearTimeout(silenceTimer)
 				if (finishedPhrase && !stillSpeaking) {
@@ -122,7 +143,11 @@ export function createStt(callbacks: SttCallbacks): SttEngineInstance {
 			recognition.onend = () => {
 				clearTimeout(silenceTimer)
 				active = null
-				const transcript = heard.trim()
+				// lastInterim already contains every finalized phrase, so it is the
+				// longer of the two whenever the user was still mid-sentence; it
+				// falls back to `heard` only in the odd case where onresult never
+				// ran after the last final.
+				const transcript = lastInterim || heard.trim()
 				if (transcript) callbacks.onFinal(transcript)
 				callbacks.onEnd()
 			}

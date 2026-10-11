@@ -252,11 +252,42 @@
 			takes about 10 seconds, and this extension stops using the old one immediately.
 		</p>
 
+		<h3>ElevenLabs (optional, for reading answers aloud)</h3>
+		<p class="hint">
+			Only needed if you want Pip to read answers out loud. With a key saved, a <strong>🔊 read aloud</strong>
+			tick box appears in the chat panel - off until you turn it on, and nothing is ever sent to ElevenLabs
+			while it's off. Get a key at
+			<a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">elevenlabs.io</a>.
+			Note that it bills per character, so each answer read aloud uses a little of your quota.
+		</p>
+		<div id="elevenKeyDisplay" style="display: none">
+			<p>Key saved: <code id="elevenKeyMask"></code></p>
+			<button id="elevenChangeKey" class="linklike" type="button">Change key</button>
+			&nbsp;·&nbsp;
+			<button id="elevenRemoveKey" class="linklike" type="button">Remove</button>
+		</div>
+		<div id="elevenKeyForm">
+			<label for="elevenApiKey">ElevenLabs API key</label>
+			<div class="keyRow">
+				<input id="elevenApiKey" type="password" autocomplete="off" placeholder="sk_..." />
+				<button id="elevenToggleVisibility" type="button" aria-label="Show key">👁</button>
+			</div>
+			<button id="elevenSave">Save</button>
+		</div>
+		<div id="elevenStatus"></div>
+		<p class="hint">
+			Think it may have leaked?
+			<a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">
+				Revoke or rotate it here</a
+			>
+			- takes about 10 seconds, and this extension stops using the old one immediately.
+		</p>
+
 		<h2>2. How to use it</h2>
 		<ol>
 			<li>
 				On any webpage, click the Pixel Tutor icon in your toolbar, or press
-				<kbd id="shortcutKeys">Ctrl+Shift+U</kbd>, to turn on circle-select. Works on tabs that were already
+				<kbd id="shortcutKeys">Ctrl+Shift+E</kbd>, to turn on circle-select. Works on tabs that were already
 				open, too.
 				<div class="hint">
 					Tip: pin it so the icon is always visible - click the puzzle-piece icon next to the address bar,

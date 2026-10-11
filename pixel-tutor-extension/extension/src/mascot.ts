@@ -1,30 +1,30 @@
 /**
- * Pip, the pixel tutor - a small animated companion that reacts to what the
+ * Pip, the pixel tutor - a small animated character that reacts to what the
  * extension is doing: listening while you speak, thinking while the model
- * generates, explaining once a visualization is on screen.
+ * generates, explaining once an answer is on screen.
  *
  * The art comes from `pixel-tutor/mascot_gifs/` (19 looping poses), copied
- * into `extension/mascot/` at build time and exposed to the page through the
- * manifest's `web_accessible_resources`.
+ * into `extension/mascot/` and exposed to the page through the manifest's
+ * `web_accessible_resources`.
  *
  * Everything the character says or does is driven by the two tables below -
- * POSES and the `MascotState` map - so retheming Pip (different art, a
- * different voice, extra states) means editing data here, not chasing style
- * rules through the content script. Styles are applied inline rather than via
- * a stylesheet because this renders inside whatever arbitrary page the user
+ * POSES and STATE_POSE - so retheming Pip (different art, a different voice,
+ * extra states) means editing data here, not chasing style rules through the
+ * rest of the extension. Styles are applied inline rather than via a
+ * stylesheet because this renders inside whatever arbitrary page the user
  * circled something on, and a page's own CSS must never be able to reach it.
  */
 
 /** Every animation shipped in `extension/mascot/`, with Pip's default line for each. */
 export const POSES = {
-	idle: 'Circle something and tell me what you want to see.',
+	idle: 'Circle something, then ask me about it.',
 	listen: "Mm-hm, I'm listening…",
-	explain: "Here's what that looks like.",
-	write: 'Let me sketch that out…',
+	explain: "Here's what I found.",
+	write: 'Let me fix that up…',
 	thinking: 'Hmm, let me work this out…',
 	idea: "Oh! I've got something.",
 	happy: 'There you go!',
-	thumbs_up: 'Nice - that one came out well.',
+	thumbs_up: 'Done - have a look.',
 	cheer: 'Boom! Have a look at that.',
 	surprised: "Hm, I couldn't find anything there.",
 	worried: 'That did not go to plan…',
@@ -43,7 +43,7 @@ export type Pose = keyof typeof POSES
 /**
  * The states the extension actually drives, mapped onto a pose. This is the
  * seam to customize: point a state at a different pose, or change its line,
- * and the whole flow re-themes without touching content-script.ts.
+ * and the whole flow re-themes without touching the rest of the code.
  */
 export type MascotState =
 	| 'waiting'
@@ -67,11 +67,18 @@ export const STATE_POSE: Record<MascotState, Pose> = {
 }
 
 export interface MascotOptions {
+	/**
+	 * Where to put Pip. Given an element he sits inside it, laid out in the
+	 * normal flow with the bubble beside him - that's how the conversation
+	 * panel puts him in its header. Left out, he floats over the page in a
+	 * corner and can be dragged around.
+	 */
+	mount?: HTMLElement
 	/** Character height in CSS pixels. The sprite is portrait, so width follows. */
 	size?: number
-	/** Distance from the viewport edge, in CSS pixels. */
+	/** Floating mode only: distance from the viewport edge, in CSS pixels. */
 	margin?: number
-	/** Which corner Pip starts in. He can be dragged anywhere afterwards. */
+	/** Floating mode only: which corner Pip starts in. */
 	corner?: 'bottom-right' | 'bottom-left'
 	/** Milliseconds per word while a line types itself out. 0 shows it at once. */
 	wordDelayMs?: number
@@ -79,62 +86,87 @@ export interface MascotOptions {
 	voice?: boolean
 }
 
-const DEFAULTS: Required<MascotOptions> = {
-	size: 132,
+const DEFAULTS: Required<Omit<MascotOptions, 'mount'>> = {
+	size: 108,
 	margin: 18,
 	corner: 'bottom-right',
-	wordDelayMs: 90,
+	wordDelayMs: 70,
 	voice: false,
 }
 
 /** Above every page's own stacking context, same as the rest of the overlay UI. */
 const Z = '2147483647'
 
+export interface SayOptions {
+	/**
+	 * Show the whole line at once instead of typing it out word by word, and
+	 * don't speak it aloud.
+	 *
+	 * For text that is already arriving progressively - above all the live
+	 * speech transcript, which grows as the user talks. Typing that out
+	 * restarts the animation from the first word on every interim result, so
+	 * the bubble flickers and re-types continuously while someone is
+	 * mid-sentence and only settles once they stop.
+	 */
+	instant?: boolean
+}
+
 export interface MascotHandle {
-	/** Switch pose and say that state's default line. */
-	setState(state: MascotState): void
-	/** Switch pose and say something specific instead of the default line. */
-	setState(state: MascotState, line: string): void
+	/** Switch pose and say that state's default line, or `line` if given. */
+	setState(state: MascotState, line?: string): void
 	/** Say something without changing pose. */
-	say(line: string): void
+	say(line: string, options?: SayOptions): void
 	/** Use a pose directly, bypassing the state map. */
 	setPose(pose: Pose, line?: string): void
-	/** Hide the bubble but leave Pip on screen. */
+	/** Hide the bubble but leave Pip visible. */
 	hush(): void
 	destroy(): void
 }
 
 export function createMascot(options: MascotOptions = {}): MascotHandle {
 	const opts = { ...DEFAULTS, ...options }
+	const inline = !!options.mount
 
 	const root = document.createElement('div')
-	Object.assign(root.style, {
-		position: 'fixed',
-		zIndex: Z,
-		display: 'flex',
-		alignItems: 'flex-end',
-		gap: '10px',
-		// The mascot is decoration; clicks belong to the page underneath. The
-		// draggable sprite re-enables pointer events for itself below.
-		pointerEvents: 'none',
-		fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-		bottom: opts.margin + 'px',
-		...(opts.corner === 'bottom-right'
-			? { right: opts.margin + 'px', flexDirection: 'row-reverse' }
-			: { left: opts.margin + 'px', flexDirection: 'row' }),
-	})
+	Object.assign(
+		root.style,
+		inline
+			? {
+					display: 'flex',
+					alignItems: 'center',
+					gap: '10px',
+					width: '100%',
+					minWidth: '0',
+				}
+			: {
+					position: 'fixed',
+					zIndex: Z,
+					display: 'flex',
+					alignItems: 'flex-end',
+					gap: '10px',
+					// Decoration: clicks belong to the page underneath. The draggable
+					// sprite re-enables pointer events for itself below.
+					pointerEvents: 'none',
+					bottom: opts.margin + 'px',
+					...(opts.corner === 'bottom-right'
+						? { right: opts.margin + 'px', flexDirection: 'row-reverse' }
+						: { left: opts.margin + 'px', flexDirection: 'row' }),
+				}
+	)
+	root.style.fontFamily = 'ui-sans-serif, system-ui, sans-serif'
 
 	const sprite = document.createElement('img')
 	Object.assign(sprite.style, {
 		height: opts.size + 'px',
 		width: 'auto',
+		flex: '0 0 auto',
 		display: 'block',
 		// Pixel art must not be smoothed when the browser scales it.
 		imageRendering: 'pixelated',
 		pointerEvents: 'auto',
-		cursor: 'grab',
 		userSelect: 'none',
-		filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.35))',
+		cursor: inline ? 'default' : 'grab',
+		filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.3))',
 	})
 	sprite.draggable = false
 	sprite.alt = 'Pixel tutor'
@@ -142,18 +174,23 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 	const bubble = document.createElement('div')
 	Object.assign(bubble.style, {
 		position: 'relative',
-		maxWidth: '230px',
-		minWidth: '90px',
-		marginBottom: Math.round(opts.size * 0.42) + 'px',
+		// The 'raised' material from the product's workspace surface: opaque
+		// white, a slate hairline rather than a grey border, and a layered
+		// contact-plus-cast shadow. See chat-panel.ts for where this came from.
 		background: '#ffffff',
-		color: '#14161d',
+		color: '#0f172a',
+		border: '1px solid rgba(15, 23, 42, 0.11)',
 		borderRadius: '12px',
-		padding: '10px 13px',
-		font: '600 13px/1.45 ui-sans-serif, system-ui, sans-serif',
-		boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+		padding: '9px 12px',
+		font: '600 13px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+		boxShadow:
+			'0 1px 1px rgba(15, 23, 42, 0.03), 0 2px 4px -1px rgba(15, 23, 42, 0.035), 0 6px 12px -6px rgba(15, 23, 42, 0.045)',
 		whiteSpace: 'pre-wrap',
 		wordBreak: 'break-word',
 		display: 'none',
+		...(inline
+			? { flex: '1 1 auto', minWidth: '0', maxHeight: '76px', overflowY: 'auto' }
+			: { maxWidth: '230px', minWidth: '90px', marginBottom: Math.round(opts.size * 0.42) + 'px' }),
 	})
 
 	// A rotated square rather than a ::before triangle - inline styles can't
@@ -164,9 +201,13 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 		width: '10px',
 		height: '10px',
 		background: '#ffffff',
-		bottom: '14px',
+		// Only the two edges that face out of the bubble carry the hairline.
+		borderLeft: '1px solid rgba(15, 23, 42, 0.11)',
+		borderBottom: '1px solid rgba(15, 23, 42, 0.11)',
 		transform: 'rotate(45deg)',
-		...(opts.corner === 'bottom-right' ? { right: '-4px' } : { left: '-4px' }),
+		...(inline
+			? { left: '-4px', top: '16px' }
+			: { bottom: '14px', ...(opts.corner === 'bottom-right' ? { right: '-4px' } : { left: '-4px' }) }),
 	})
 	bubble.appendChild(tail)
 
@@ -175,7 +216,7 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 
 	root.appendChild(sprite)
 	root.appendChild(bubble)
-	document.documentElement.appendChild(root)
+	;(options.mount ?? document.documentElement).appendChild(root)
 
 	let typeTimer: ReturnType<typeof setInterval> | undefined
 	let destroyed = false
@@ -186,28 +227,36 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 		return chrome.runtime.getURL(`mascot/mascot_${pose}.gif`) + '?t=' + Date.now()
 	}
 
-	function say(line: string) {
+	/** Keeps the end of a long line in view inside the bubble's fixed height. */
+	function scrollBubbleToEnd() {
+		bubble.scrollTop = bubble.scrollHeight
+	}
+
+	function say(line: string, options: SayOptions = {}) {
 		if (destroyed) return
 		clearInterval(typeTimer)
 		bubble.style.display = 'block'
 
-		if (opts.voice && 'speechSynthesis' in window) {
+		// Speaking a live transcript back at the user would talk over them.
+		if (opts.voice && !options.instant && 'speechSynthesis' in window) {
 			speechSynthesis.cancel()
 			speechSynthesis.speak(new SpeechSynthesisUtterance(line))
 		}
 
-		if (opts.wordDelayMs <= 0) {
+		if (options.instant || opts.wordDelayMs <= 0) {
 			textEl.textContent = line
+			scrollBubbleToEnd()
 			return
 		}
 		// Word by word rather than character by character: it reads as speech
-		// rather than as a terminal, and it finishes fast enough that a status
-		// line is never behind what the extension is actually doing.
+		// rather than as a terminal, and finishes fast enough that the line is
+		// never behind what the extension is actually doing.
 		const words = line.split(/\s+/)
 		let i = 0
 		textEl.textContent = ''
 		typeTimer = setInterval(() => {
 			textEl.textContent = words.slice(0, ++i).join(' ')
+			scrollBubbleToEnd()
 			if (i >= words.length) clearInterval(typeTimer)
 		}, opts.wordDelayMs)
 	}
@@ -219,8 +268,8 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 		if (text) say(text)
 	}
 
-	// Drag by the character itself. The bubble follows because both live in
-	// `root`, which is what actually moves.
+	// Floating mode only: drag by the character itself. The bubble follows
+	// because both live in `root`, which is what actually moves.
 	let dragging = false
 	let offsetX = 0
 	let offsetY = 0
@@ -242,18 +291,18 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 		dragging = false
 		sprite.style.cursor = 'grab'
 	}
-	sprite.addEventListener('mousedown', onMouseDown)
-	document.addEventListener('mousemove', onMouseMove)
-	document.addEventListener('mouseup', onMouseUp)
+	if (!inline) {
+		sprite.addEventListener('mousedown', onMouseDown)
+		document.addEventListener('mousemove', onMouseMove)
+		document.addEventListener('mouseup', onMouseUp)
+	}
 
 	setPose(STATE_POSE.waiting)
 
-	function setState(state: MascotState, line?: string) {
-		setPose(STATE_POSE[state], line)
-	}
-
 	return {
-		setState,
+		setState(state: MascotState, line?: string) {
+			setPose(STATE_POSE[state], line)
+		},
 		say,
 		setPose,
 		hush() {
@@ -264,8 +313,10 @@ export function createMascot(options: MascotOptions = {}): MascotHandle {
 			destroyed = true
 			clearInterval(typeTimer)
 			if (opts.voice && 'speechSynthesis' in window) speechSynthesis.cancel()
-			document.removeEventListener('mousemove', onMouseMove)
-			document.removeEventListener('mouseup', onMouseUp)
+			if (!inline) {
+				document.removeEventListener('mousemove', onMouseMove)
+				document.removeEventListener('mouseup', onMouseUp)
+			}
 			root.remove()
 		},
 	}

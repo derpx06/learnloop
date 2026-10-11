@@ -106,6 +106,19 @@ setupKeyField({
 })
 
 /**
+ * ElevenLabs has issued two key shapes over time: the current `sk_`-prefixed
+ * one, and a bare 32-character hex string from older accounts. Both are
+ * accepted, since an older key still works against the API.
+ */
+setupKeyField({
+	storageKey: 'elevenLabsApiKey',
+	idPrefix: 'eleven',
+	validate: (key) => /^sk_[A-Za-z0-9]{32,}$/.test(key) || /^[a-f0-9]{32}$/i.test(key),
+	invalidMessage:
+		'That doesn\'t look like an ElevenLabs API key (usually starts with "sk_"). Double-check what you pasted.',
+})
+
+/**
  * Shows the shortcut Chrome actually has assigned (the manifest only
  * *suggests* one; it can be unset or remapped by the user, or skipped if it
  * conflicts with another extension). chrome:// URLs can't be opened with a
