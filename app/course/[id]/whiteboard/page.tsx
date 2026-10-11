@@ -12,6 +12,7 @@ import {
   StudyShell,
   useCourseOverview,
 } from '@/components/study/study-shell';
+import { VOICE_SLOT_ID } from '@/components/whiteboard/voice-agent';
 import { useI18n } from '@/lib/hooks/use-i18n';
 
 // tldraw needs the browser: no server render.
@@ -80,6 +81,7 @@ export default function WhiteboardPage() {
           {t('study.modes.whiteboard.title')}
           <span className="font-normal text-muted-foreground"> · {overview.data.name}</span>
         </h1>
+        <div id={VOICE_SLOT_ID} className="shrink-0" />
         <button
           type="button"
           onClick={toggleFullscreen}

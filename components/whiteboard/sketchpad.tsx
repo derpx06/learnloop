@@ -146,7 +146,7 @@ export default function Sketchpad({
           onCancelPick={onCancelPick}
         />
       )}
-      <WhiteboardMascot speech={speech} />
+      <WhiteboardMascot speech={speech} voice={!lessonElements} />
       <SketchRegistrar />
       {needsTitle && onTitle && <BoardTitler onTitle={onTitle} />}
       {accountKey && (

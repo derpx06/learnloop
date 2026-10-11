@@ -138,7 +138,11 @@ export function Whiteboard({
                   title={t(fullscreen ? 'study.exitFullscreen' : 'study.fullscreen')}
                   aria-label={t(fullscreen ? 'study.exitFullscreen' : 'study.fullscreen')}
                 >
-                  {fullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+                  {fullscreen ? (
+                    <Minimize2 className="w-5 h-5" />
+                  ) : (
+                    <Maximize2 className="w-5 h-5" />
+                  )}
                 </button>
                 <button
                   type="button"

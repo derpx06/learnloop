@@ -12,6 +12,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ChatHistoryItem } from '@/lib/tldraw-agent/shared/types/ChatHistoryItem';
 
+/** Fired when the learner starts talking over the mascot: stop speaking at once and drop what is queued. */
+export const WHITEBOARD_SILENCE_EVENT = 'maic:whiteboard-silence';
+
 /** markdown and list markup read badly aloud */
 export function speakable(text: string): string {
   return text
@@ -52,14 +55,31 @@ export function useSpokenReplies(history: ChatHistoryItem[], generating: boolean
     audio.current?.pause(); // the abort ends the playing clip, which clears `speaking`
   }, [generating]);
 
-  useEffect(() => () => {
-    session.current.abort();
-    audio.current?.pause();
+  useEffect(
+    () => () => {
+      session.current.abort();
+      audio.current?.pause();
+    },
+    [],
+  );
+
+  // The learner talks over the mascot (voice conversation): stop talking now.
+  useEffect(() => {
+    const silence = () => {
+      session.current.abort();
+      session.current = new AbortController();
+      queue.current = Promise.resolve();
+      audio.current?.pause();
+    };
+    window.addEventListener(WHITEBOARD_SILENCE_EVENT, silence);
+    return () => window.removeEventListener(WHITEBOARD_SILENCE_EVENT, silence);
   }, []);
 
   useEffect(() => {
     const messages = history.flatMap((item) =>
-      item.type === 'action' && item.action._type === 'message' && item.action.complete ? [item.action] : [],
+      item.type === 'action' && item.action._type === 'message' && item.action.complete
+        ? [item.action]
+        : [],
     );
     // what was already there when the board opened is history, not something to say now
     if (!seen.current) {

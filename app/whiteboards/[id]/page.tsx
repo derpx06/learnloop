@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
+import { VOICE_SLOT_ID } from '@/components/whiteboard/voice-agent';
 import { useAccountKey } from '@/lib/hooks/use-account-key';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import {
@@ -77,6 +78,7 @@ export default function OpenWhiteboardPage() {
           aria-label={t('sidebar.whiteboardRename')}
           className="min-w-0 flex-1 rounded-md bg-transparent px-2 py-1 text-sm font-semibold text-slate-900 outline-none placeholder:font-normal placeholder:text-muted-foreground focus:bg-slate-100 dark:text-slate-100 dark:focus:bg-slate-800"
         />
+        <div id={VOICE_SLOT_ID} className="shrink-0" />
       </header>
       <div className="min-h-0 flex-1">
         <Sketchpad

@@ -12,6 +12,8 @@ import { createPortal } from 'react-dom';
 import { Box, react, useEditor, useValue, type TLShapeId } from 'tldraw';
 
 import { MascotSprite } from '@/components/stage/mascot-overlay';
+import { useVoiceState } from '@/lib/voice/voice-state';
+import { VoiceAgent } from './voice-agent';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { useAgent } from '@/lib/tldraw-agent/client/agent/TldrawAgentAppProvider';
 
@@ -35,7 +37,14 @@ interface Focus {
 
 const NOTE_PREFIX = /^Drawn by the lesson's professor \(read-only, cannot be changed\):\s*/;
 
-export function WhiteboardMascot({ speech }: { speech?: string | null }) {
+export function WhiteboardMascot({
+  speech,
+  voice = false,
+}: {
+  speech?: string | null;
+  /** Offer the hands-free voice conversation (the dedicated whiteboard, not the lesson's). */
+  voice?: boolean;
+}) {
   const editor = useEditor();
   const agent = useAgent();
   const { t } = useI18n();
@@ -47,6 +56,7 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
   const history = useValue('mascot-history', () => agent.chat.getHistory(), [agent]);
   // the AI's explanations are said aloud; the mascot explains for as long as it speaks
   const spoken = useSpokenReplies(history, generating);
+  const heard = useVoiceState();
 
   // Shapes the professor or the AI draw move the mascot to them.
   useEffect(() => {
@@ -149,38 +159,47 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
   }, [spoken, phase, focus, history, speech, editor, t]);
 
   const gif =
-    phase === 'idle'
-      ? 'idle'
-      : phase === 'thinking'
+    heard.phase === 'hearing'
+      ? 'listen'
+      : heard.phase === 'transcribing'
         ? 'thinking'
-        : phase === 'write'
-          ? 'write'
-          : place.side === 'right'
-            ? 'point_left'
-            : 'point_right';
+        : phase === 'idle'
+          ? 'idle'
+          : phase === 'thinking'
+            ? 'thinking'
+            : phase === 'write'
+              ? 'write'
+              : place.side === 'right'
+                ? 'point_left'
+                : 'point_right';
   const size = phase === 'idle' ? IDLE_SIZE : SIZE;
 
-  return createPortal(
-    <div
-      aria-hidden
-      className="pointer-events-none absolute left-0 top-0 z-[250]"
-      style={{
-        transform: `translate(${place.x}px, ${place.y}px)`,
-        transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
-        width: size,
-        height: size,
-      }}
-    >
-      {bubble && (
+  return (
+    <>
+      {voice && <VoiceAgent assistantSpeaking={!!spoken} />}
+      {createPortal(
         <div
-          className="absolute bottom-full mb-1 w-max max-w-[260px] rounded-2xl border border-purple-200 bg-white px-3 py-2 text-xs leading-snug text-slate-700 shadow-lg dark:border-purple-800 dark:bg-slate-900 dark:text-slate-200"
-          style={place.side === 'right' ? { left: 8 } : { right: 8 }}
+          aria-hidden
+          className="pointer-events-none absolute left-0 top-0 z-[250]"
+          style={{
+            transform: `translate(${place.x}px, ${place.y}px)`,
+            transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
+            width: size,
+            height: size,
+          }}
         >
-          <span className="line-clamp-5 whitespace-pre-line">{bubble}</span>
-        </div>
+          {bubble && (
+            <div
+              className="absolute bottom-full mb-1 w-max max-w-[260px] rounded-2xl border border-purple-200 bg-white px-3 py-2 text-xs leading-snug text-slate-700 shadow-lg dark:border-purple-800 dark:bg-slate-900 dark:text-slate-200"
+              style={place.side === 'right' ? { left: 8 } : { right: 8 }}
+            >
+              <span className="line-clamp-5 whitespace-pre-line">{bubble}</span>
+            </div>
+          )}
+          <MascotSprite pose={gif} speaking={phase === 'explain'} />
+        </div>,
+        editor.getContainer(),
       )}
-      <MascotSprite pose={gif} speaking={phase === 'explain'} />
-    </div>,
-    editor.getContainer(),
+    </>
   );
 }

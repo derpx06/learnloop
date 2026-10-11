@@ -781,7 +781,23 @@
     "noHistory": "No history yet",
     "restored": "Whiteboard restored",
     "elementCount": "{{count}} elements",
-    "mascotThinking": "Let me think…"
+    "mascotThinking": "Let me think…",
+    "voice": {
+      "tapToTalk": "Talk to Pixel",
+      "listening": "Listening… just talk",
+      "hearing": "Hearing you…",
+      "thinking": "Got it, one moment…",
+      "interruptHint": "Talk any time to interrupt",
+      "start": "Start a voice conversation",
+      "stop": "Turn the microphone off",
+      "insecure": "The microphone only works on a secure (https) page. Open this site over https to talk.",
+      "unsupported": "This browser cannot use the microphone for voice chat. Try a recent Chrome, Edge, Safari or Firefox.",
+      "denied": "Microphone access is blocked. Allow it in the browser address bar, then try again.",
+      "unavailable": "No microphone was found. Plug one in and try again.",
+      "noAsr": "Speech recognition is not set up on this server, so voice chat is unavailable.",
+      "cannotHear": "I could not make out what you said. Check your microphone and try again.",
+      "micOff": "Mic off"
+    }
   },
   "quiz": {
     "title": "Quiz",
