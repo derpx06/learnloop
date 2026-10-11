@@ -39,6 +39,9 @@ const eslintConfig = defineConfig([
     'packages/pptxgenjs/**',
     // tldraw's agent template (MIT), vendored for the course whiteboard:
     'lib/tldraw-agent/**',
+    // The narrated-video renderer: a separate Remotion project (own package.json and
+    // node_modules, run by video-maker/run.sh), not part of the Next app.
+    'video-maker/**',
     // Our own @openmaic/* packages: lint the source, but skip build output,
     // installed deps, and the vendored JS sources under importer/src1.
     'packages/@openmaic/*/dist/**',

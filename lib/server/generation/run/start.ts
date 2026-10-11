@@ -92,7 +92,7 @@ export async function startGenerationRun(
   // What the learner model knows of this owner shapes the course; it is
   // computed here, from their recorded answers, and never taken from a client.
   const { learnerBrief: _clientBrief, ...base } = input;
-  const learnerBrief = await briefForOwner(ownerId);
+  const learnerBrief = await briefForOwner(ownerId, input.requirement);
   const runInput: GenerationRunInput = learnerBrief ? { ...base, learnerBrief } : base;
 
   const config = generationRunConfig();

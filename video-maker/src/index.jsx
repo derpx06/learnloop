@@ -8,7 +8,8 @@ import { Scene, cue } from "./scenes";
 import { Presenter, Bubble, MOOD_POSE, makeTrack } from "./mascot";
 
 const { fps: FPS, start: START, pad: PAD, tr: TR } = lecture.meta;
-const scenes = lecture.scenes.map((s) => ({ ...s, dur: s.audioFrames + START + PAD }));
+const HOLD = 60;                                               // a quiz scene waits this long after the question so the viewer can guess
+const scenes = lecture.scenes.map((s) => ({ ...s, dur: s.audioFrames + START + PAD + (s.layout === "quiz" ? HOLD : 0) }));
 const begin = scenes.map((_, i) => scenes.slice(0, i).reduce((a, s) => a + s.dur, 0) - i * TR); // scene start frames
 const total = scenes.reduce((a, s) => a + s.dur, 0) - (scenes.length - 1) * TR;
 // mascot timeline: the director's beats (pose at a fraction of the narration) become global frame segments

@@ -318,6 +318,7 @@
     "stopListening": "Stop recording"
   },
   "stage": {
+    "mascot": "Mascot",
     "currentScene": "Current Scene",
     "generating": "Generating...",
     "paused": "Paused",
@@ -2518,6 +2519,30 @@
     "youAnswered": "You answered",
     "yourReply": "Your reply",
     "nextCourse": "Next course on this topic",
-    "from": "From"
+    "from": "From",
+    "aboutTitle": "About you",
+    "aboutHint": "Tell your tutor about yourself. This shapes the examples, pace and framing of your courses and chat. It never changes your level.",
+    "noteCategory": "What kind of note",
+    "noteText": "Your note",
+    "noteCategoryGoal": "My goal",
+    "noteCategoryBackground": "My background",
+    "noteCategoryInterest": "My interests",
+    "noteCategoryPreference": "How I like to learn",
+    "noteCategoryStruggle": "What I find hard",
+    "notePlaceholderGoal": "e.g. Pass my statistics exam in June",
+    "notePlaceholderBackground": "e.g. Second-year nursing student",
+    "notePlaceholderInterest": "e.g. Football and cooking",
+    "notePlaceholderPreference": "e.g. Short steps with a picture",
+    "notePlaceholderStruggle": "e.g. Word problems",
+    "addNote": "Add",
+    "remembersTitle": "What your tutor remembers about you",
+    "noNotes": "Nothing yet.",
+    "fromYou": "You wrote",
+    "fromChat": "From class chat",
+    "youSaid": "You said",
+    "deleteNote": "Delete this note",
+    "notesLoadFailed": "Could not load your notes.",
+    "noteSaveFailed": "Could not save that. Try again.",
+    "retakesIgnored": "{{n}} quick retakes not counted (a retake counts once a day has passed)."
   }
 }

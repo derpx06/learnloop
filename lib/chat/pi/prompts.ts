@@ -67,6 +67,23 @@ function buildThinChildContext(body: StatelessChatRequest): string {
   ].join('\n');
 }
 
+/**
+ * The student, for the Pi prompts: nickname, background, and the learner
+ * model's brief (server-computed in the route; their answers, misunderstandings
+ * and what they told us about themselves).
+ */
+function studentLines(body: StatelessChatRequest): string[] {
+  const p = body.userProfile;
+  if (!p) return [];
+  return [
+    p.nickname ? `User nickname: ${p.nickname}` : '',
+    p.bio ? `User background: ${p.bio}` : '',
+    p.learnerBrief
+      ? `\n# What their answers show\n${p.learnerBrief}\nPitch your explanation at their level, and when the question touches a misunderstanding on record, correct it with a contrasting example.`
+      : '',
+  ];
+}
+
 export function buildDirectorPrompt(
   body: StatelessChatRequest,
   agents: AgentConfig[],
@@ -206,7 +223,7 @@ export function buildChildPrompt(
     '',
     `Current scene: ${currentScene?.title ?? currentScene?.id ?? 'none'}`,
     `Stage title: ${body.storeState.stage?.name ?? 'unknown'}`,
-    body.userProfile?.nickname ? `User nickname: ${body.userProfile.nickname}` : '',
+    ...studentLines(body),
   ]
     .filter(Boolean)
     .join('\n');
@@ -264,7 +281,7 @@ export function buildNativeChildPrompt(
     '# Request-start context',
     `Current scene: ${requestStartScene ? `${requestStartScene.sceneId} (${requestStartScene.sceneType})` : 'none'}`,
     `Stage title: ${body.storeState.stage?.name ?? 'unknown'}`,
-    body.userProfile?.nickname ? `User nickname: ${body.userProfile.nickname}` : '',
+    ...studentLines(body),
   ]
     .filter(Boolean)
     .join('\n');

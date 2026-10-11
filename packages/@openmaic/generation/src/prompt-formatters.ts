@@ -41,9 +41,9 @@ export function buildCourseContext(ctx?: SceneGenerationContext): string {
   // Previous page speech for transition reference
   if (ctx.previousSpeeches.length > 0) {
     lines.push('');
-    lines.push('Previous page speech (for transition reference):');
+    lines.push('Previous page speech (for transition reference; do NOT reuse its opening or closing phrases):');
     const lastSpeech = ctx.previousSpeeches[ctx.previousSpeeches.length - 1];
-    lines.push(`  "...${lastSpeech.slice(-150)}"`);
+    lines.push(`  "...${lastSpeech.slice(-400)}"`);
   }
 
   return lines.join('\n');

@@ -16,9 +16,11 @@ import {
   Maximize2,
   Minimize2,
   Quote,
+  Smile,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStageStore } from '@/lib/store';
+import { useSettingsStore } from '@/lib/store/settings';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useSoftCloseCountdown } from '@/components/chat/use-soft-close-countdown';
@@ -126,6 +128,8 @@ export function CanvasToolbar({
   onToggleElementPick,
 }: CanvasToolbarProps) {
   const { t } = useI18n();
+  const mascotEnabled = useSettingsStore((s) => s.mascotEnabled);
+  const setMascotEnabled = useSettingsStore((s) => s.setMascotEnabled);
   const remainingSoftCloseSeconds = useSoftCloseCountdown(softCloseDeadline);
   const canGoPrev = currentSceneIndex > 0;
   const canGoNext = currentSceneIndex < scenesCount - 1;
@@ -194,6 +198,21 @@ export function CanvasToolbar({
               : 'bg-gray-100/60 dark:bg-gray-800/60 rounded-lg',
           )}
         >
+          <button
+            type="button"
+            onClick={() => setMascotEnabled(!mascotEnabled)}
+            className={cn(
+              ctrlBtn,
+              mascotEnabled
+                ? 'text-gray-600 dark:text-gray-300'
+                : 'text-gray-400 dark:text-gray-500',
+            )}
+            aria-label={t('stage.mascot')}
+            aria-pressed={mascotEnabled}
+            title={t('stage.mascot')}
+          >
+            <Smile className="w-3.5 h-3.5" />
+          </button>
           {/* Volume with vertical popover slider */}
           {onToggleMute && (
             <div

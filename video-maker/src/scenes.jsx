@@ -305,7 +305,7 @@ const MythFact = ({ s, q }) => {
 
 // ---- quiz: a question, options, then the answer gets circled ----------------------------------------------------
 const Quiz = ({ s, q }) => {
-  const f = useCurrentFrame(), opts = s.options.slice(0, 4), ans = Math.max(0, Math.min(opts.length - 1, s.answer | 0)), reveal = q(0.7), shown = f >= reveal;
+  const f = useCurrentFrame(), opts = s.options.slice(0, 4), ans = Math.max(0, Math.min(opts.length - 1, s.answer | 0)), reveal = q(1) + 28, shown = f >= reveal;   // after the question, in the pause (index.jsx HOLD)
   return (<>
     <Txt x={120} y={230} w={1600} at={q(0)} size={80} weight={700}>{s.question}</Txt>
     <Canvas>

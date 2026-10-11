@@ -16,6 +16,8 @@ import { ContainBox } from '@/components/edit/ContainBox';
 import { useInWorkbenchPanel } from '@/lib/workbench/panel-context';
 import type { PPTElement } from '@openmaic/dsl';
 import type { WhiteboardElementReference } from '@/lib/types/chat';
+import { MascotOverlay } from '@/components/stage/mascot-overlay';
+import { useSettingsStore } from '@/lib/store/settings';
 import { SlideElementPickOverlay } from '@/components/canvas/slide-element-pick-overlay';
 
 interface CanvasAreaProps extends CanvasToolbarProps {
@@ -74,6 +76,7 @@ export function CanvasArea({
 }: CanvasAreaProps) {
   const { t } = useI18n();
   const inWorkbenchPanel = useInWorkbenchPanel();
+  const mascotEnabled = useSettingsStore((s) => s.mascotEnabled);
   const showControls = mode === 'playback' && !whiteboardOpen;
   const showPlayHint =
     showControls &&
@@ -142,6 +145,11 @@ export function CanvasArea({
               />
             </SceneProvider>
           </div>
+
+          {mascotEnabled &&
+            mode === 'playback' &&
+            !whiteboardOpen &&
+            currentScene?.type === 'slide' && <MascotOverlay speaking={engineState === 'playing'} />}
 
           {/* Scene Content */}
           {currentScene && !whiteboardOpen && (

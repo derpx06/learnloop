@@ -82,6 +82,8 @@ export interface SettingsState {
 
   // Playback controls
   ttsMuted: boolean;
+  /** Show the mascot on slides while the lecture plays. */
+  mascotEnabled: boolean;
   ttsVolume: number; // 0-1, actual volume level
   autoPlayLecture: boolean;
   playbackSpeed: PlaybackSpeed;
@@ -128,6 +130,7 @@ export interface SettingsState {
 
   // Playback actions
   setTTSMuted: (muted: boolean) => void;
+  setMascotEnabled: (enabled: boolean) => void;
   setTTSVolume: (volume: number) => void;
   setAutoPlayLecture: (autoPlay: boolean) => void;
   setPlaybackSpeed: (speed: PlaybackSpeed) => void;
@@ -156,6 +159,7 @@ const PERSISTED_FIELDS = [
   'asrLanguage',
   'reviewOutlineEnabled',
   'ttsMuted',
+  'mascotEnabled',
   'ttsVolume',
   'autoPlayLecture',
   'playbackSpeed',
@@ -236,6 +240,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       // Playback controls
       ttsMuted: false,
+      mascotEnabled: true,
       ttsVolume: 1,
       autoPlayLecture: false,
       playbackSpeed: 1,
@@ -260,6 +265,7 @@ export const useSettingsStore = create<SettingsState>()(
       setReviewOutlineEnabled: (enabled) => set({ reviewOutlineEnabled: enabled }),
 
       setTTSMuted: (muted) => set({ ttsMuted: muted }),
+      setMascotEnabled: (enabled) => set({ mascotEnabled: enabled }),
       setTTSVolume: (volume) => set({ ttsVolume: Math.max(0, Math.min(1, volume)) }),
       setAutoPlayLecture: (autoPlay) => set({ autoPlayLecture: autoPlay }),
       setPlaybackSpeed: (speed) => set({ playbackSpeed: speed }),

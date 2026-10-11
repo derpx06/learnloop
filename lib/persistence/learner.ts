@@ -15,6 +15,9 @@ import type {
   DiagnosisEngine,
   LearnerAnswerKind,
   LearnerAnswerRow,
+  LearnerNote,
+  LearnerNoteCategory,
+  LearnerNoteSource,
   LearnerProfileRow,
 } from '@/lib/learner/types';
 
@@ -75,9 +78,38 @@ CREATE TABLE IF NOT EXISTS learner_profile (
 );
 `;
 
+/** What the student told us about themselves (About-you form, chat). Append-only; a deletion is a row. */
+export const LEARNER_NOTES_SCHEMA = `
+CREATE TABLE IF NOT EXISTS learner_note (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('self', 'chat')),
+  category TEXT NOT NULL CHECK (category IN ('goal', 'background', 'interest', 'preference', 'struggle')),
+  text TEXT NOT NULL,
+  quote TEXT,
+  deletes_id TEXT REFERENCES learner_note(id),
+  created_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS learner_note_owner_idx ON learner_note (owner_id, created_at, id);
+
+CREATE OR REPLACE FUNCTION learner_note_append_only() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'learner_note is append-only';
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS learner_note_no_update ON learner_note;
+CREATE TRIGGER learner_note_no_update BEFORE UPDATE ON learner_note
+  FOR EACH ROW EXECUTE FUNCTION learner_note_append_only();
+`;
+
 export const LEARNER_MIGRATIONS: SchemaMigrationSet = {
   store: 'learner',
-  migrations: [{ version: 1, name: 'baseline', up: LEARNER_SCHEMA }],
+  migrations: [
+    { version: 1, name: 'baseline', up: LEARNER_SCHEMA },
+    { version: 2, name: 'learner notes', up: LEARNER_NOTES_SCHEMA },
+  ],
 };
 
 export async function ensureLearnerSchema(queryable: Queryable): Promise<void> {
@@ -116,6 +148,17 @@ interface RawConceptRow extends Record<string, unknown> {
   score: number;
   active_misconceptions: string[];
   last_practised_at: Date | string;
+}
+
+interface RawNoteRow extends Record<string, unknown> {
+  id: string;
+  owner_id: string;
+  source: string;
+  category: string;
+  text: string;
+  quote: string | null;
+  deletes_id: string | null;
+  created_at: Date | string;
 }
 
 interface RawProfileRow extends Record<string, unknown> {
@@ -272,6 +315,38 @@ export function pgLearnerStore(
             } satisfies LearnerProfileRow)
           : null,
       };
+    },
+
+    async appendNotes(rows) {
+      if (rows.length === 0) return;
+      await withTransaction(async (tx) => {
+        for (const r of rows) {
+          await tx.query(
+            `INSERT INTO learner_note (id, owner_id, source, category, text, quote, deletes_id, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [r.id, r.ownerId, r.source, r.category, r.text, r.quote, r.deletesId, new Date(r.createdAt)],
+          );
+        }
+      });
+    },
+
+    async listNotes(ownerId) {
+      const result = await queryable.query<RawNoteRow>(
+        `SELECT * FROM learner_note WHERE owner_id = $1 ORDER BY created_at, id`,
+        [ownerId],
+      );
+      return result.rows.map(
+        (r): LearnerNote => ({
+          id: r.id,
+          ownerId: r.owner_id,
+          source: r.source as LearnerNoteSource,
+          category: r.category as LearnerNoteCategory,
+          text: r.text,
+          quote: r.quote,
+          deletesId: r.deletes_id,
+          createdAt: millis(r.created_at),
+        }),
+      );
     },
   };
 }

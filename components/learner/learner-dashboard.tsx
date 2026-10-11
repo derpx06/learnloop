@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 
+import { AboutYou } from '@/components/learner/about-you';
 import { EngineBadge, StandingNote } from '@/components/learner/diagnosis-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -98,7 +99,7 @@ function MisconceptionList({
       <CardContent className="space-y-4">
         {items.length === 0 && <p className="text-xs text-gray-500">{t('learner.noneActive')}</p>}
         {items.map((m) => (
-          <div key={`${m.courseId}:${m.misconceptionId}`} className="space-y-2">
+          <div key={m.misconceptionId} className="space-y-2">
             <p className="text-sm">{m.belief ?? m.misconceptionId}</p>
             <p className="text-xs text-gray-500">
               {[m.conceptLabel, m.topic].filter(Boolean).join(' · ')} ·{' '}
@@ -166,6 +167,8 @@ export function LearnerDashboard() {
           <p className="text-sm text-gray-500 dark:text-gray-400">{t('learner.subtitle')}</p>
         </div>
 
+        <AboutYou />
+
         {!profile && !failed && <p className="text-sm text-gray-500">{t('learner.loading')}</p>}
         {failed && <p className="text-sm text-red-600">{t('learner.loadFailed')}</p>}
         {profile && profile.basedOn === 0 && (
@@ -192,6 +195,11 @@ export function LearnerDashboard() {
                       ? t('learner.basedOn', { n: profile.basedOn })
                       : t('learner.notEnough', { min: MIN_EVIDENCE })}
                   </p>
+                  {profile.retakesIgnored > 0 && (
+                    <p className="text-xs text-gray-500">
+                      {t('learner.retakesIgnored', { n: profile.retakesIgnored })}
+                    </p>
+                  )}
                   {profile.topics.length > 0 && (
                     <p className="text-xs text-gray-500">
                       {t('learner.topics')}: {profile.topics.join(' · ')}
@@ -215,7 +223,7 @@ export function LearnerDashboard() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {profile.concepts.map((c) => (
-                  <div key={`${c.courseId}:${c.conceptId}`} className="space-y-1">
+                  <div key={c.conceptId} className="space-y-1">
                     <div className="flex justify-between text-xs">
                       <span>
                         {c.conceptLabel ?? c.conceptId}

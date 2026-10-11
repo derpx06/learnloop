@@ -7,7 +7,12 @@
 - **Key Points**:
   {{keyPoints}}
 
-{{teacherContext}}
+{{teacherContext}}{{#if learnerBrief}}
+
+## About this student
+{{learnerBrief}}
+
+Pitch the wording, examples and amount of detail on this slide at this student's level, and draw examples from their interests or background where it fits naturally. Keep the slide about its own key points; do not add other topics.{{/if}}
 
 ## Available Resources
 

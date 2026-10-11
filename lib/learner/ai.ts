@@ -1,5 +1,5 @@
 /**
- * The learner model's one door to an LLM. `ADAPTIVE_AI=off`, or no model the
+ * The learner model's one door to an LLM. `TUTOR_AI=off` / `ADAPTIVE_AI=off`, or no model the
  * request can resolve, means no model: the loop then runs on rules alone and
  * says so (engine `rules`). A call that fails is reported as no reading, never
  * as an answer.
@@ -14,8 +14,10 @@ import type { LearnerLlm } from './diagnose';
 
 const log = createLogger('Learner AI');
 
+/** Off when `TUTOR_AI=off` (the documented demo switch) or `ADAPTIVE_AI=off`. */
 export function adaptiveAiEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.ADAPTIVE_AI?.trim().toLowerCase() !== 'off';
+  const off = (v: string | undefined) => v?.trim().toLowerCase() === 'off';
+  return !off(env.TUTOR_AI) && !off(env.ADAPTIVE_AI);
 }
 
 export async function resolveLearnerLlm(

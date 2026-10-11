@@ -20,3 +20,6 @@ from director import Director
 fixed = Director.autofix(None, [norm({"layout": "quote", "quote": "q", "title": "t", "narration": "x", "side": "right", "beats": [{"at": 0, "pose": "happy"}]})])[0]
 assert [b["pose"] for b in fixed["beats"]] == ["happy", "point_left"]
 print("ok")
+m = norm({"layout": "quiz", "title": "*Next* step", "question": "Light *inside* a drop?", "options": ["a", "*b*"], "answer": 1, "narration": "What *happens*?"})
+assert m["question"] == "Light inside a drop?" and m["options"][1] == "b" and m["narration"] == "What happens?" and m["title"] == "Next step"
+print("ok")

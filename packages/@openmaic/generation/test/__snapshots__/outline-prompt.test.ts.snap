@@ -268,6 +268,8 @@ List the 3-8 core **concepts** the course teaches. For each concept list 2-4 **l
 
 Quizzes generated later are tagged against this map, so every concept a quiz tests must be listed here. Write the wrong ideas in the teaching language.
 
+If the student profile lists concepts or misunderstandings with an \`[id: …]\`, and this course covers them, use **exactly those ids** for those concepts and wrong ideas (this is how the student's progress carries over between courses). Use new ids only for anything not listed.
+
 ### Minimal complete example
 
 \`\`\`json
@@ -846,6 +848,8 @@ List the 3-8 core **concepts** the course teaches. For each concept list 2-4 **l
 
 Quizzes generated later are tagged against this map, so every concept a quiz tests must be listed here. Write the wrong ideas in the teaching language.
 
+If the student profile lists concepts or misunderstandings with an \`[id: …]\`, and this course covers them, use **exactly those ids** for those concepts and wrong ideas (this is how the student's progress carries over between courses). Use new ids only for anything not listed.
+
 ### Minimal complete example
 
 \`\`\`json
@@ -1410,6 +1414,8 @@ List the 3-8 core **concepts** the course teaches. For each concept list 2-4 **l
 
 Quizzes generated later are tagged against this map, so every concept a quiz tests must be listed here. Write the wrong ideas in the teaching language.
 
+If the student profile lists concepts or misunderstandings with an \`[id: …]\`, and this course covers them, use **exactly those ids** for those concepts and wrong ideas (this is how the student's progress carries over between courses). Use new ids only for anything not listed.
+
 ### Minimal complete example
 
 \`\`\`json
@@ -1923,6 +1929,8 @@ List the 3-8 core **concepts** the course teaches. For each concept list 2-4 **l
 \`\`\`
 
 Quizzes generated later are tagged against this map, so every concept a quiz tests must be listed here. Write the wrong ideas in the teaching language.
+
+If the student profile lists concepts or misunderstandings with an \`[id: …]\`, and this course covers them, use **exactly those ids** for those concepts and wrong ideas (this is how the student's progress carries over between courses). Use new ids only for anything not listed.
 
 ### Minimal complete example
 

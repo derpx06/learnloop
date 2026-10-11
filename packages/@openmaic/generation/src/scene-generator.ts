@@ -56,6 +56,7 @@ import type {
 } from './pipeline-types.js';
 import { noopGenerationLogger, type GenerationLogger } from './logger.js';
 import { isAbortError } from './generation-retry.js';
+import { sanitizeSpeechActions } from './narration-sanitize.js';
 import { generatePBLV2ProjectSingleCall } from './pbl/planner-single-call.js';
 import { PlannerV2Error } from './pbl/planner-core.js';
 import type { PBLPlannerV2Input } from './pbl/types.js';
@@ -119,7 +120,7 @@ export interface SceneContentOptions {
    * points. Quiz-only.
    */
   diagnosisMap?: string;
-  /** What is known of this learner's level and misunderstandings. Quiz-only. */
+  /** What is known of this learner (level, misunderstandings, what they told us). Slides and quizzes. */
   learnerBrief?: string;
   /** Optional host fallback for the app-only loop planner. */
   pblLoopFallback?: (input: PBLPlannerV2Input) => Promise<PBLProject>;
@@ -304,6 +305,7 @@ export async function generateSceneContent(
         baselineContent,
         log,
         options.onFailure,
+        options.learnerBrief,
       );
     case 'quiz':
       return generateQuizContent(outline, aiCall, languageDirective, log, options.onFailure, {
@@ -628,6 +630,7 @@ async function generateSlideContent(
   baselineContent?: GeneratedSlideContent,
   log: GenerationLogger = noopGenerationLogger,
   onFailure?: (failure: SceneContentFailure) => void,
+  learnerBrief?: string,
 ): Promise<GeneratedSlideContent | null> {
   // Build assigned images description for the prompt
   let assignedImagesText = '无可用图片，禁止插入任何 image 元素';
@@ -731,6 +734,7 @@ async function generateSlideContent(
     canvas_width: canvasWidth,
     canvas_height: canvasHeight,
     teacherContext,
+    learnerBrief: learnerBrief || '',
     languageDirective: languageDirective || '',
     imageElementEnabled,
     generatedImageEnabled,
@@ -1904,17 +1908,28 @@ function generateDefaultPBLActions(_outline: SceneOutline): Action[] {
  * Format element list for AI to select elementId
  */
 function formatElementsForPrompt(elements: PPTElement[]): string {
+  const clip = (v: unknown, n: number) => {
+    const t = String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.length > n ? `${t.slice(0, n)}...` : t;
+  };
   return elements
     .map((el) => {
+      const e = el as unknown as Record<string, unknown>;
       let summary = '';
       if (el.type === 'text' && 'content' in el) {
-        // Extract text content summary (strip HTML tags)
-        const textContent = ((el.content as string) || '').replace(/<[^>]*>/g, '').substring(0, 50);
-        summary = `Content summary: "${textContent}${textContent.length >= 50 ? '...' : ''}"`;
+        summary = `Content summary: "${clip(e.content, 160)}"`;
       } else if (el.type === 'chart' && 'chartType' in el) {
-        summary = `Chart type: ${el.chartType}`;
+        const data = e.data as { labels?: unknown[] } | undefined;
+        const labels = Array.isArray(data?.labels) ? `, labels: ${clip(data.labels.join(', '), 80)}` : '';
+        summary = `Chart type: ${el.chartType}${labels}`;
       } else if (el.type === 'image') {
-        summary = 'Image element';
+        const alt = clip(e.alt ?? e.caption ?? e.name, 80);
+        summary = alt ? `Image: "${alt}"` : 'Image element';
+      } else if (el.type === 'table' && Array.isArray(e.data)) {
+        const row = (e.data as Array<Array<{ text?: unknown }>>)[0] ?? [];
+        summary = `Table, header: ${clip(row.map((c) => c?.text ?? '').join(' | '), 100)}`;
+      } else if (el.type === 'video') {
+        summary = `Video: "${clip(e.title ?? e.name, 60)}"`;
       } else if (el.type === 'shape' && 'shapeName' in el) {
         summary = `Shape: ${el.shapeName || 'unknown'}`;
       } else if (el.type === 'latex' && 'latex' in el) {
@@ -1955,25 +1970,21 @@ function processActions(
   const studentAgents = agents?.filter((a) => a.role === 'student') || [];
   const nonTeacherAgents = agents?.filter((a) => a.role !== 'teacher') || [];
 
-  return actions.map((action) => {
+  const processed = sanitizeSpeechActions(actions).flatMap((action) => {
     // Ensure each action has an ID
     const processedAction: Action = {
       ...action,
       id: action.id || `action_${nanoid(8)}`,
     };
 
-    // Validate spotlight elementId
-    if (processedAction.type === 'spotlight') {
-      const spotlightAction = processedAction;
-      if (!spotlightAction.elementId || !elementIds.has(spotlightAction.elementId)) {
-        // If elementId is invalid, try selecting the first element
-        if (elements.length > 0) {
-          spotlightAction.elementId = elements[0].id;
-          log.warn(
-            `Invalid elementId, falling back to first element: ${spotlightAction.elementId}`,
-          );
-        }
-      }
+    // A cue on a missing element would point at the wrong thing; drop it instead of guessing
+    if (
+      (processedAction.type === 'spotlight' || processedAction.type === 'laser') &&
+      elements.length > 0 &&
+      !elementIds.has(processedAction.elementId)
+    ) {
+      log.warn(`Dropping ${processedAction.type} with unknown elementId: ${processedAction.elementId}`);
+      return [];
     }
 
     // Validate/fill discussion agentId
@@ -1993,8 +2004,9 @@ function processActions(
       }
     }
 
-    return processedAction;
+    return [processedAction];
   });
+  return processed;
 }
 
 /**
@@ -2009,19 +2021,19 @@ function generateDefaultSlideActions(outline: SceneOutline, elements: PPTElement
     actions.push({
       id: `action_${nanoid(8)}`,
       type: 'spotlight',
-      title: '聚焦重点',
       elementId: textElements[0].id,
     });
   }
 
   // Add opening speech based on key points
-  const speechText = outline.keyPoints?.length
-    ? outline.keyPoints.join('。') + '。'
+  const points = outline.keyPoints ?? [];
+  const cjk = /[\u3400-\u9fff]/.test(points.join(''));
+  const speechText = points.length
+    ? points.map((p) => p.replace(/[.。]+$/, '')).join(cjk ? '。' : '. ') + (cjk ? '。' : '.')
     : outline.description || outline.title;
   actions.push({
     id: `action_${nanoid(8)}`,
     type: 'speech',
-    title: '场景讲解',
     text: speechText,
   });
 

@@ -318,6 +318,7 @@
     "stopListening": "रिकॉर्डिंग रोकें"
   },
   "stage": {
+    "mascot": "मैस्कॉट",
     "currentScene": "मौजूदा दृश्य",
     "generating": "बनाया जा रहा है...",
     "paused": "रुका हुआ",

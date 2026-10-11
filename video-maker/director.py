@@ -45,7 +45,7 @@ SPEC = {
     "pie": '"prompt": chart title (3-6 words), "slices": 2-5 objects {"label": max 2 words, "p": number} (shares of one whole, ideally summing to 100)',
     "equation": '"terms": 2-4 objects {"t": a term or symbol (max 2 words), "note": what it means (max 3 words)}, "ops": the operators between terms, e.g. ["=", "×"] (one fewer than terms), optional "highlight": index of the key term',
     "mythfact": '"myth": a common wrong belief (max 10 words), "fact": the truth (max 10 words)',
-    "quiz": '"question": max 9 words, "options": 3 short answers (max 5 words each), "answer": 0-based index of the right one. The narration asks the question, says "pause and guess", then reveals the answer in its last sentence',
+    "quiz": '"question": max 9 words, "options": 3 short answers (max 5 words each), "answer": 0-based index of the right one. The narration asks the question and ends with "pause and guess" (the answer is circled on screen after a short pause); the NEXT scene\'s narration opens by confirming it',
     "analogy": '"a": the new idea (max 3 words), "b": a familiar everyday thing it is like (max 3 words), "because": why they match (max 9 words)',
     "spectrum": '"low": left end label (max 2 words), "high": right end label (max 2 words), "marks": 2-5 objects {"label": max 2 words, "at": 0-1 position}',
     "linechart": '"prompt": chart title (3-6 words), "points": 3-7 objects {"x": time label (max 2 words), "y": number, "label": optional short value text like "2B"}, "note": 2-4 words about the trend',
@@ -189,6 +189,13 @@ def norm(s):
     s["beats"] = [b for k, b in enumerate(beats) if not k or b["pose"] != beats[k - 1]["pose"]]
     s["mood"] = s.get("mood") if s.get("mood") in MOODS else "happy"
     s["icon"] = s.get("icon") if s.get("icon") in ICONS else "spark"
+    def plain(v):                                          # the LLM sometimes adds *emphasis*: it would be shown and spoken
+        if isinstance(v, str): return v.replace("*", "")
+        if isinstance(v, list): return [plain(x) for x in v]
+        if isinstance(v, dict): return {k: plain(x) for k, x in v.items()}
+        return v
+    for k in list(s):
+        if k != "code": s[k] = plain(s[k])
     s["title"] = str(s.get("title") or "").strip()
     s["narration"] = str(s.get("narration") or "").strip()
     return s

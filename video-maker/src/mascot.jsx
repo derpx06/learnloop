@@ -79,13 +79,15 @@ export const Bubble = ({ words, narration, a, side, keywords, dur, mx }) => {
   const clean = (w) => w.toLowerCase().replace(/[^a-z0-9']/g, ""), kw = new Set(keywords.flatMap((k) => k.split(/\s+/).map(clean)));
   const list = words.length ? words : narration.split(/\s+/).map((w) => ({ w, f: 0 }));
   const act = words.length ? words.reduce((m, w, k) => (a >= w.f ? k : m), -1) : list.length;
+  const sent = []; list.forEach((w, k) => sent.push(k && /[.!?]["')]?$/.test(list[k - 1].w) ? sent[k - 1] + 1 : k ? sent[k - 1] : 0));   // sentence index per word
+  const cur = sent[Math.max(0, Math.min(act, list.length - 1))];
   const right = side === "right", W = 1180, p = Math.min(1, pop), cx = mx + SIZE / 2;
   const left = Math.max(20, Math.min(1900 - W, right ? cx - 110 - W : cx + 110));
   return (
     <div style={{ position: "absolute", bottom: 38, left, width: W, opacity: out * Math.min(1, p * 2), transformOrigin: right ? "100% 100%" : "0% 100%",
       transform: `scale(${0.55 + 0.45 * p}) translateY(${(1 - p) * 30}px)` }}>
       <div style={{ background: C.paper, color: C.dark, borderRadius: 28, padding: "20px 34px", fontFamily: HAND, fontSize: 50, lineHeight: 1.18, border: `4px solid ${C.dark}`, boxShadow: "0 7px 0 rgba(0,0,0,.45)", position: "relative" }}>
-        {list.map((w, k) => <span key={k} style={{ marginRight: "0.28em", display: "inline-block", opacity: k <= act ? 1 : 0.38, color: kw.has(clean(w.w)) && k <= act ? C.orange : C.dark, fontWeight: kw.has(clean(w.w)) ? 700 : 400 }}>{w.w}</span>)}
+        {list.map((w, k) => sent[k] !== cur ? null : <span key={k} style={{ marginRight: "0.28em", display: "inline-block", opacity: k <= act ? 1 : 0.38, color: kw.has(clean(w.w)) && k <= act ? C.orange : C.dark, fontWeight: kw.has(clean(w.w)) ? 700 : 400 }}>{w.w}</span>)}
         <div style={{ position: "absolute", bottom: 26, [right ? "right" : "left"]: -26, width: 0, height: 0, borderTop: "16px solid transparent", borderBottom: "16px solid transparent",
           [right ? "borderLeft" : "borderRight"]: `28px solid ${C.paper}` }} />
       </div>
