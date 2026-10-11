@@ -157,6 +157,7 @@ export function Whiteboard({
               {stage?.id && (
                 <Sketchpad
                   stageId={stage.id}
+                  courseName={stage.name}
                   lessonElements={lessonElements}
                   pickActive={Boolean(elementPickActive) && !runtimeAuthoritative}
                   onPick={onPickElement}

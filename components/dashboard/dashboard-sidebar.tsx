@@ -17,13 +17,15 @@
  * grid it filters.
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Globe,
   LayoutGrid,
   Lock,
   Monitor,
   Moon,
+  PencilRuler,
   Settings,
   Sun,
   X,
@@ -37,6 +39,12 @@ import { useI18n } from '@/lib/hooks/use-i18n';
 import { useTheme } from '@/lib/hooks/use-theme';
 import { cn } from '@/lib/utils';
 import type { StageListItem } from '@/lib/utils/stage-storage';
+import { useAccountKey } from '@/lib/hooks/use-account-key';
+import {
+  SAVED_BOARDS_EVENT,
+  listSavedBoards,
+  type SavedBoard,
+} from '@/lib/whiteboard/saved-boards';
 
 export type CourseVisibility = 'all' | 'public' | 'private';
 
@@ -60,6 +68,26 @@ interface DashboardSidebarProps {
   /** Navigate to a course — the dashboard decides whether that is a run or a course page. */
   onOpenCourse: (id: string) => void;
   onOpenSettings: () => void;
+  /** Which tab the page shows; the courses filter is only highlighted on the courses tab. */
+  activeTab?: 'courses' | 'whiteboards';
+}
+
+/** This account's saved whiteboards, newest first, kept current as boards change. */
+function useSavedBoards(): SavedBoard[] {
+  const accountKey = useAccountKey();
+  const [boards, setBoards] = useState<SavedBoard[]>([]);
+  useEffect(() => {
+    if (!accountKey) return;
+    const read = () => setBoards(listSavedBoards(accountKey));
+    read();
+    window.addEventListener(SAVED_BOARDS_EVENT, read);
+    window.addEventListener('storage', read);
+    return () => {
+      window.removeEventListener(SAVED_BOARDS_EVENT, read);
+      window.removeEventListener('storage', read);
+    };
+  }, [accountKey]);
+  return boards;
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -79,6 +107,7 @@ export function DashboardSidebar({
   onVisibilityChange,
   onOpenCourse,
   onOpenSettings,
+  activeTab = 'courses',
 }: DashboardSidebarProps) {
   const { t } = useI18n();
   const brand = useBrand();
@@ -105,6 +134,7 @@ export function DashboardSidebar({
     [classrooms, publicIds, visibility],
   );
 
+  const boards = useSavedBoards();
   const navItems: { value: CourseVisibility; icon: LucideIcon; label: string }[] = [
     { value: 'all', icon: LayoutGrid, label: t('sidebar.allCourses') },
     { value: 'private', icon: Lock, label: t('sidebar.private') },
@@ -165,7 +195,7 @@ export function DashboardSidebar({
             <SectionLabel>{t('sidebar.courses')}</SectionLabel>
             <ul className="space-y-0.5">
               {navItems.map(({ value, icon: Icon, label }) => {
-                const active = visibility === value;
+                const active = activeTab === 'courses' && visibility === value;
                 return (
                   <li key={value}>
                     <button
@@ -210,6 +240,41 @@ export function DashboardSidebar({
             </ul>
           </nav>
 
+          {/* Whiteboards: its own tab, a page listing the account's saved boards. */}
+          <nav>
+            <ul className="space-y-0.5">
+              <li>
+                <Link
+                  href="/whiteboards"
+                  onClick={onClose}
+                  aria-current={activeTab === 'whiteboards' ? 'page' : undefined}
+                  className={cn(
+                    'group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition-colors',
+                    activeTab === 'whiteboards'
+                      ? 'bg-violet-50 font-medium text-violet-700 dark:bg-violet-500/15 dark:text-violet-200'
+                      : 'text-foreground/70 hover:bg-muted/70 hover:text-foreground',
+                  )}
+                >
+                  {activeTab === 'whiteboards' && (
+                    <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-violet-500" />
+                  )}
+                  <PencilRuler
+                    className={cn(
+                      'size-4 shrink-0',
+                      activeTab === 'whiteboards'
+                        ? 'text-violet-600 dark:text-violet-300'
+                        : 'text-muted-foreground group-hover:text-foreground/80',
+                    )}
+                  />
+                  <span className="flex-1 text-left">{t('sidebar.whiteboards')}</span>
+                  <span className="min-w-6 rounded-full bg-muted px-1.5 py-px text-center text-[11px] tabular-nums text-muted-foreground">
+                    {boards.length}
+                  </span>
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
           {/* Quick links to the most recent courses in the active filter. */}
           <div>
             <SectionLabel>{t('sidebar.recent')}</SectionLabel>
@@ -232,7 +297,9 @@ export function DashboardSidebar({
                       <span
                         className={cn(
                           'size-1.5 shrink-0 rounded-full',
-                          publicIds.has(course.id) ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600',
+                          publicIds.has(course.id)
+                            ? 'bg-emerald-500'
+                            : 'bg-slate-300 dark:bg-slate-600',
                         )}
                       />
                       <span className="truncate text-[13px] text-foreground/80">{course.name}</span>

@@ -2563,6 +2563,18 @@
     "public": "Public",
     "private": "Private",
     "noPublic": "No published courses yet. Publish one from your library to share it.",
-    "noPrivate": "No private courses yet. Create one from the box on the right."
+    "noPrivate": "No private courses yet. Create one from the box on the right.",
+    "whiteboards": "Whiteboards",
+    "noWhiteboards": "No whiteboards yet. Open a course and use its whiteboard; it is saved here.",
+    "whiteboardsTitle": "Whiteboards",
+    "whiteboardNew": "New whiteboard",
+    "whiteboardNewHint": "Start with an empty board",
+    "whiteboardContinue": "Continue",
+    "whiteboardEdited": "Edited",
+    "whiteboardsEmpty": "Your whiteboards will appear here. Start one from any course.",
+    "whiteboardRemove": "Remove from list",
+    "whiteboardRename": "Rename whiteboard",
+    "whiteboardUntitled": "Untitled whiteboard",
+    "whiteboardsLead": "Every whiteboard you have drawn on, saved per course. Open one to carry on where you stopped."
   }
 }

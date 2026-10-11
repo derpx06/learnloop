@@ -2473,6 +2473,18 @@
     "public": "Public",
     "private": "Private",
     "noPublic": "No published courses yet. Publish one from your library to share it.",
-    "noPrivate": "No private courses yet. Create one from the box on the right."
+    "noPrivate": "No private courses yet. Create one from the box on the right.",
+    "whiteboards": "व्हाइटबोर्ड",
+    "noWhiteboards": "अभी कोई व्हाइटबोर्ड नहीं है। किसी कोर्स का व्हाइटबोर्ड खोलें; वह यहाँ सेव होगा।",
+    "whiteboardsTitle": "व्हाइटबोर्ड",
+    "whiteboardNew": "नया व्हाइटबोर्ड",
+    "whiteboardNewHint": "खाली बोर्ड से शुरू करें",
+    "whiteboardContinue": "जारी रखें",
+    "whiteboardEdited": "संपादित",
+    "whiteboardsEmpty": "आपके व्हाइटबोर्ड यहाँ दिखेंगे। किसी भी कोर्स से शुरू करें।",
+    "whiteboardRemove": "सूची से हटाएँ",
+    "whiteboardRename": "व्हाइटबोर्ड का नाम बदलें",
+    "whiteboardUntitled": "बिना शीर्षक का व्हाइटबोर्ड",
+    "whiteboardsLead": "आपके सभी व्हाइटबोर्ड, कोर्स के अनुसार सेव। जहाँ छोड़ा था वहीं से जारी रखें।"
   }
 }

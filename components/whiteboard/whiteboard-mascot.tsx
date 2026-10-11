@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, react, useEditor, useValue, type TLShapeId } from 'tldraw';
 
+import { MascotSprite } from '@/components/stage/mascot-overlay';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { useAgent } from '@/lib/tldraw-agent/client/agent/TldrawAgentAppProvider';
 
@@ -172,14 +173,7 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
           <span className="line-clamp-5 whitespace-pre-line">{bubble}</span>
         </div>
       )}
-      <img
-        src={`/mascot/${gif}.gif`}
-        alt=""
-        width={size}
-        height={size}
-        className="h-full w-full select-none [image-rendering:pixelated]"
-        draggable={false}
-      />
+      <MascotSprite pose={gif} speaking={phase === 'explain'} />
     </div>,
     editor.getContainer(),
   );

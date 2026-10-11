@@ -45,24 +45,13 @@ function usePrefersReducedMotion() {
   );
 }
 
-/**
- * The mascot on the slide stage: plays the frames of its current pose, opens and closes its mouth while the
- * lecture speaks, and can be pressed to ask it something. The container ignores the pointer; only the mascot
- * itself is clickable, so slides and the whiteboard stay usable around it.
- */
-export const MascotOverlay = memo(function MascotOverlay({
+/** The animated mascot filling its parent: the frames of its pose, and a talking mouth while it speaks. */
+export const MascotSprite = memo(function MascotSprite({
   pose,
   speaking,
-  onPress,
-  label,
-  variant = 'stage',
 }: {
   pose: string;
   speaking: boolean;
-  onPress?: () => void;
-  label: string;
-  /** `stage`: floats in the corner of the slide. `inline`: sits in the layout (the classroom's speaker spot). */
-  variant?: 'stage' | 'inline';
 }) {
   const reduced = usePrefersReducedMotion();
   const safePose = INDEX[pose] ? pose : 'idle';
@@ -97,7 +86,7 @@ export const MascotOverlay = memo(function MascotOverlay({
   const mouth = speaking && !reduced ? TALK[tick % TALK.length] : null;
   const u = 5.6 * scale;
 
-  const sprite = (
+  return (
     <motion.div
       key={safePose}
       initial={reduced ? false : { scaleX: 1.06, scaleY: 0.92 }}
@@ -126,6 +115,28 @@ export const MascotOverlay = memo(function MascotOverlay({
       )}
     </motion.div>
   );
+});
+
+/**
+ * The mascot on the slide stage: plays the frames of its current pose, opens and closes its mouth while the
+ * lecture speaks, and can be pressed to ask it something. The container ignores the pointer; only the mascot
+ * itself is clickable, so slides and the whiteboard stay usable around it.
+ */
+export const MascotOverlay = memo(function MascotOverlay({
+  pose,
+  speaking,
+  onPress,
+  label,
+  variant = 'stage',
+}: {
+  pose: string;
+  speaking: boolean;
+  onPress?: () => void;
+  label: string;
+  /** `stage`: floats in the corner of the slide. `inline`: sits in the layout (the classroom's speaker spot). */
+  variant?: 'stage' | 'inline';
+}) {
+  const sprite = <MascotSprite pose={pose} speaking={speaking} />;
 
   return (
     <div

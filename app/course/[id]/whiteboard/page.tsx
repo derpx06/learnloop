@@ -92,7 +92,7 @@ export default function WhiteboardPage() {
         </button>
       </header>
       <div className="min-h-0 flex-1">
-        <Sketchpad stageId={id} />
+        <Sketchpad stageId={id} courseName={overview.data.name} />
       </div>
     </div>
   );

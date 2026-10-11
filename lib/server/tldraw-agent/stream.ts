@@ -19,9 +19,16 @@ import type { Streaming } from '@/lib/tldraw-agent/shared/types/Streaming';
 export interface WhiteboardCourse {
   name: string;
   description?: string;
+  /** An open whiteboard: it belongs to no course, so the learner may ask about anything. */
+  open?: boolean;
 }
 
 function courseSection(course: WhiteboardCourse): string {
+  if (course.open) {
+    return `## Whiteboard
+
+This is the learner's own open whiteboard in LearnLoop, not tied to any course. They may ask you to explain, sketch or work through anything. Answer by drawing so it teaches: clear labels, simple diagrams, one idea at a time, and keep it as simple as the topic allows.`;
+  }
   const about = course.description?.trim()
     ? `\n\nAbout the course: ${course.description.trim()}`
     : '';
