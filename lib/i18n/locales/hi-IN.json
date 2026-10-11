@@ -2466,6 +2466,8 @@
     "appearance": "Appearance",
     "language": "Language",
     "courses": "Your courses",
+    "allCourses": "सभी कोर्स",
+    "recent": "हाल के",
     "public": "Public",
     "private": "Private",
     "noPublic": "No published courses yet. Publish one from your library to share it.",

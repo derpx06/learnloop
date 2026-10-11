@@ -15,23 +15,26 @@ import {
   ImagePlus,
   Pencil,
   Trash2,
-  Search,
   Menu,
   ChevronUp,
   Upload,
   Sparkles,
   Atom,
-  X,
   Presentation,
   Loader2,
   Globe,
   Lock,
+  Search,
+  X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/hooks/use-i18n';
-import { DashboardSidebar } from '@/components/dashboard/dashboard-sidebar';
+import {
+  DashboardSidebar,
+  SIDEBAR_OFFSET_CLASS,
+  type CourseVisibility,
+} from '@/components/dashboard/dashboard-sidebar';
 import { createLogger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
-import { InputGroup, InputGroupInput, InputGroupButton } from '@/components/ui/input-group';
 import { Textarea as UITextarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { SettingsDialog } from '@/components/settings';
@@ -190,6 +193,8 @@ function HomePage() {
   const [form, setForm] = useState<FormState>(initialFormState);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Library filter chosen in the sidebar: all courses, or only private/public ones.
+  const [visibility, setVisibility] = useState<CourseVisibility>('all');
   const [settingsSection, setSettingsSection] = useState<
     import('@/lib/types/settings').SettingsSection | undefined
   >(undefined);
@@ -243,7 +248,6 @@ function HomePage() {
   // document and media.
   const { thumbnails, requestThumbnail, retainThumbnails } = useCourseThumbnails();
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Course folders — device-local grouping. `currentFolderId === undefined`
@@ -260,8 +264,6 @@ function HomePage() {
   // When set, the new-folder dialog is creating a folder AND moving this course
   // into it (entered via the move-menu's "new folder" entry).
   const [createAndMoveTarget, setCreateAndMoveTarget] = useState<string | null>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const loadClassrooms = async () => {
@@ -485,13 +487,15 @@ function HomePage() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const filteredClassrooms = useMemo(() => {
     const q = deferredSearchQuery.trim().toLowerCase();
-    if (!q) return classrooms;
     return classrooms.filter((c) => {
+      if (visibility === 'public' && !myPublicIds.has(c.id)) return false;
+      if (visibility === 'private' && myPublicIds.has(c.id)) return false;
+      if (!q) return true;
       const name = c.name?.toLowerCase() ?? '';
       const desc = c.description?.toLowerCase() ?? '';
       return name.includes(q) || desc.includes(q);
     });
-  }, [classrooms, deferredSearchQuery]);
+  }, [classrooms, deferredSearchQuery, visibility, myPublicIds]);
 
   // Folder-aware view model. Searching collapses the hierarchy: every matching
   // course is shown flat, annotated with its folder name. Otherwise the root
@@ -499,16 +503,19 @@ function HomePage() {
   // that folder's members.
   const folderNameById = useMemo(() => new Map(folders.map((f) => [f.id, f.name])), [folders]);
   const isSearching = deferredSearchQuery.trim().length > 0;
+  // A visibility filter flattens the hierarchy the same way a search does:
+  // folders are hidden and every matching course is shown with its folder badge.
+  const isFiltering = isSearching || visibility !== 'all';
   // The course tiles rendered in the active view: search flattens everything;
   // a folder shows only its members; the root shows unfiled courses (folder
   // tiles are rendered separately above them).
   const visibleClassrooms = useMemo(() => {
-    if (isSearching) return filteredClassrooms;
+    if (isFiltering) return filteredClassrooms;
     if (currentFolderId) return filteredClassrooms.filter((c) => c.folderId === currentFolderId);
     return filteredClassrooms.filter(
       (c) => c.folderId === undefined || !folderNameById.has(c.folderId),
     );
-  }, [filteredClassrooms, isSearching, currentFolderId, folderNameById]);
+  }, [filteredClassrooms, isFiltering, currentFolderId, folderNameById]);
   const currentFolderClassrooms = useMemo(
     () => (currentFolderId ? classrooms.filter((c) => c.folderId === currentFolderId) : []),
     [classrooms, currentFolderId],
@@ -549,7 +556,7 @@ function HomePage() {
     () => pendingCourseRuns(runs, listedStageIds),
     [runs, listedStageIds],
   );
-  const showPendingRuns = !isSearching && currentFolderId === undefined;
+  const showPendingRuns = !isFiltering && currentFolderId === undefined;
 
   const updateForm = <K extends keyof FormState>(field: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -658,7 +665,12 @@ function HomePage() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex flex-col items-center p-4 pt-16 md:p-8 md:pt-16 overflow-x-hidden">
+    <div
+      className={cn(
+        'relative min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex flex-col items-center p-4 pt-16 md:p-8 md:pt-16 overflow-x-hidden',
+        SIDEBAR_OFFSET_CLASS,
+      )}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -675,15 +687,13 @@ function HomePage() {
           className="hidden"
         />
       )}
-      {/* ═══ Menu button — opens the drawer that now carries language, theme,
-          account and settings, plus the user's courses by visibility. It sits
-          top-LEFT: the hero owns the centre, and the right is where the course
-          grid's own actions live. ═══ */}
+      {/* ═══ Menu button — opens the sidebar drawer on small screens. On
+          desktop the sidebar is docked permanently, so the button is hidden. ═══ */}
       <button
         onClick={() => setSidebarOpen(true)}
         aria-label={t('sidebar.open')}
         aria-expanded={sidebarOpen}
-        className="fixed top-4 left-4 z-50 flex items-center justify-center rounded-full border border-gray-100/50 bg-white/60 p-2.5 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md dark:border-gray-700/50 dark:bg-gray-800/60 dark:hover:bg-gray-700"
+        className="fixed top-4 left-4 z-50 flex lg:hidden items-center justify-center rounded-full border border-gray-100/50 bg-white/60 p-2.5 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md dark:border-gray-700/50 dark:bg-gray-800/60 dark:hover:bg-gray-700"
       >
         <Menu className="size-4 text-gray-500 dark:text-gray-400" />
       </button>
@@ -693,6 +703,12 @@ function HomePage() {
         onClose={() => setSidebarOpen(false)}
         classrooms={classrooms}
         publicIds={myPublicIds}
+        visibility={visibility}
+        onVisibilityChange={(v) => {
+          setVisibility(v);
+          setCurrentFolderId(undefined);
+          if (!recentOpen) persistRecentOpen(true);
+        }}
         onOpenCourse={(id) => {
           // Same destination the course grid uses, so a course opened from the
           // drawer lands exactly where clicking its card would.
@@ -700,7 +716,6 @@ function HomePage() {
           router.push(run ? courseRunHref(run) : `/course/${id}`);
         }}
         onOpenSettings={() => setSettingsOpen(true)}
-        formatDate={formatDate}
       />
       <SettingsDialog
         open={settingsOpen}
@@ -730,35 +745,46 @@ function HomePage() {
           heroEnter('fade-in slide-in-from-bottom-5 duration-600'),
         )}
       >
-        {/* ── Logo ── */}
-        <div className="relative" data-pro-morph="lockup">
-          <img
-            src={brand.logoSrc}
-            alt={brand.productName}
-            className={cn(
-              'h-12 md:h-16 mb-2 -ml-2 md:-ml-3',
-              heroEnter('fade-in zoom-in-90 duration-500 delay-100'),
+        {/* ── Course search — filters the library below. ── */}
+        <div
+          className={cn(
+            'mb-8 flex w-full max-w-[560px] items-center gap-2',
+            heroEnter('fade-in zoom-in-97 duration-300 delay-100'),
+          )}
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/60" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (e.target.value && !recentOpen) persistRecentOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearchQuery('');
+              }}
+              placeholder={t('classroom.searchPlaceholder')}
+              aria-label={t('classroom.searchAriaLabel')}
+              className="h-11 w-full rounded-full border border-border/60 bg-white/80 pl-11 pr-10 text-[14px] text-foreground shadow-sm shadow-black/[0.03] backdrop-blur-xl outline-none transition-all placeholder:text-muted-foreground/50 hover:border-border focus:border-violet-300 focus:shadow-md focus:shadow-violet-500/[0.06] focus:ring-4 focus:ring-violet-500/10 dark:bg-slate-900/80 dark:focus:border-violet-500/50 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={t('classroom.clearSearch')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
             )}
-          />
+          </div>
           {workbenchEntryEnabled ? (
-            <div
-              className="absolute left-full top-0 ml-1.5 mt-[10px] md:ml-2 md:mt-[14px]"
-              data-pro-morph="badge"
-            >
+            <div data-pro-morph="badge">
               <ProBadge active={false} onToggle={enterWorkbench} />
             </div>
           ) : null}
         </div>
-
-        {/* ── Slogan ── */}
-        <p
-          className={cn(
-            'text-sm text-muted-foreground/60 mb-8',
-            heroEnter('fade-in duration-300 delay-250'),
-          )}
-        >
-          {t('home.slogan')}
-        </p>
 
         {/* ── Unified input area ── */}
         <div className={cn('w-full', heroEnter('fade-in zoom-in-97 duration-300 delay-350'))}>
@@ -965,88 +991,6 @@ function HomePage() {
               </motion.div>
             </button>
 
-            {/* Search toggle — icon that expands into an input in place */}
-            <AnimatePresence initial={false}>
-              {!searchOpen ? (
-                <motion.button
-                  key="search-icon"
-                  ref={searchButtonRef}
-                  type="button"
-                  aria-label={t('classroom.searchAriaLabel')}
-                  onClick={() => {
-                    setSearchOpen(true);
-                    if (!recentOpen) persistRecentOpen(true);
-                    requestAnimationFrame(() => searchInputRef.current?.focus());
-                  }}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.12, ease: 'easeOut' }}
-                  className="flex items-center justify-center size-6 rounded-full text-muted-foreground/50 hover:text-foreground/70 hover:bg-muted/50 transition-colors cursor-pointer"
-                >
-                  <Search className="size-3.5" />
-                </motion.button>
-              ) : (
-                <motion.div
-                  key="search-input"
-                  initial={{ opacity: 0, width: 0 }}
-                  animate={{ opacity: 1, width: 200 }}
-                  exit={{ opacity: 0, width: 0 }}
-                  transition={{ duration: 0.18, ease: [0.25, 0.1, 0.25, 1] }}
-                  className="overflow-hidden"
-                >
-                  <InputGroup
-                    className={cn(
-                      'h-7 text-[12px] rounded-full bg-muted/40 border-transparent shadow-none',
-                      'transition-colors',
-                      'hover:bg-muted/60',
-                      'has-[[data-slot=input-group-control]:focus-visible]:bg-muted/60',
-                      'has-[[data-slot=input-group-control]:focus-visible]:border-transparent',
-                      'has-[[data-slot=input-group-control]:focus-visible]:ring-0',
-                    )}
-                  >
-                    <InputGroupInput
-                      ref={searchInputRef}
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') {
-                          e.preventDefault();
-                          if (searchQuery) {
-                            setSearchQuery('');
-                          } else {
-                            setSearchOpen(false);
-                            requestAnimationFrame(() => searchButtonRef.current?.focus());
-                          }
-                        }
-                      }}
-                      onBlur={() => {
-                        if (!searchQuery) {
-                          setSearchOpen(false);
-                        }
-                      }}
-                      placeholder={t('classroom.searchPlaceholder')}
-                      aria-label={t('classroom.searchAriaLabel')}
-                      className="h-7 pl-3 placeholder:text-muted-foreground/50"
-                    />
-                    {searchQuery && (
-                      <InputGroupButton
-                        size="icon-xs"
-                        aria-label={t('classroom.clearSearch')}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
-                          setSearchQuery('');
-                          searchInputRef.current?.focus();
-                        }}
-                      >
-                        <X />
-                      </InputGroupButton>
-                    )}
-                  </InputGroup>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
             <button
               onClick={triggerImport}
               disabled={importing}
@@ -1070,7 +1014,7 @@ function HomePage() {
               </button>
             )}
             {/* New folder — round icon button, matches the import/upload affordances. */}
-            {!currentFolderId && !isSearching && (
+            {!currentFolderId && !isFiltering && (
               <button
                 type="button"
                 onClick={() => {
@@ -1106,38 +1050,65 @@ function HomePage() {
                 <div className="pt-8 pb-2 text-center text-[13px] text-muted-foreground/60">
                   {t('classroom.emptyLibraryHint')}
                 </div>
-              ) : !isSearching && currentFolderId && currentFolderClassrooms.length === 0 ? (
+              ) : !isFiltering && currentFolderId && currentFolderClassrooms.length === 0 ? (
                 // Empty folder: hint directly below the centered path bar.
                 <div className="pt-8 text-center">
                   <p className="text-[14px] text-muted-foreground">
                     {t('classroom.emptyFolderHint')}
                   </p>
                 </div>
-              ) : isSearching && filteredClassrooms.length === 0 ? (
+              ) : isFiltering && filteredClassrooms.length === 0 ? (
                 <div className="pt-8 pb-2 text-center text-[13px] text-muted-foreground/60">
-                  {t('classroom.searchEmpty')}
+                  {isSearching
+                    ? t('classroom.searchEmpty')
+                    : visibility === 'public'
+                      ? t('sidebar.noPublic')
+                      : t('sidebar.noPrivate')}
                 </div>
               ) : (
                 <div className="pt-8">
-                  {/* Breadcrumb — shown only while searching (the folder path
-                        already lives in the centered header above). */}
-                  {isSearching && (
+                  {/* Breadcrumb — shown only while searching or filtering by
+                        visibility (the folder path already lives in the
+                        centered header above). */}
+                  {isFiltering && (
                     <div className="mb-4 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                       <button
                         type="button"
                         onClick={() => {
                           setCurrentFolderId(undefined);
                           setSearchQuery('');
-                          setSearchOpen(false);
+                          setVisibility('all');
                         }}
                         className="hover:text-foreground transition-colors"
                       >
                         {t('classroom.recentClassrooms')}
                       </button>
-                      <ChevronRight className="size-3.5" />
-                      <span className="text-foreground font-medium">
-                        {t('classroom.searchResults')}
-                      </span>
+                      {visibility !== 'all' && (
+                        <>
+                          <ChevronRight className="size-3.5" />
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1',
+                              isSearching ? '' : 'text-foreground font-medium',
+                            )}
+                          >
+                            {visibility === 'public' ? (
+                              <Globe className="size-3.5" />
+                            ) : (
+                              <Lock className="size-3.5" />
+                            )}
+                            {visibility === 'public' ? t('sidebar.public') : t('sidebar.private')}
+                          </span>
+                        </>
+                      )}
+                      {isSearching && (
+                        <>
+                          <ChevronRight className="size-3.5" />
+                          <span className="text-foreground font-medium">
+                            {t('classroom.searchResults')}
+                          </span>
+                        </>
+                      )}
                       <span className="ml-1.5 text-[12px] text-muted-foreground tabular-nums">
                         ({filteredClassrooms.length})
                       </span>
@@ -1151,8 +1122,8 @@ function HomePage() {
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                       key={
-                        isSearching
-                          ? 'search'
+                        isFiltering
+                          ? `filter-${visibility}`
                           : currentFolderId
                             ? `folder-${currentFolderId}`
                             : 'root'
@@ -1164,7 +1135,7 @@ function HomePage() {
                       className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-8"
                     >
                       {/* Root + non-search: render folder tiles first. */}
-                      {!isSearching &&
+                      {!isFiltering &&
                         currentFolderId === undefined &&
                         folders.map((folder, i) => (
                           <motion.div
@@ -1251,7 +1222,7 @@ function HomePage() {
                                   onCreateAndMove={handleCreateAndMove(classroom.id)}
                                 />
                                 {/* Search view: show the owning folder as a badge. */}
-                                {isSearching && classroom.folderId && (
+                                {isFiltering && classroom.folderId && (
                                   <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-md bg-violet-500/80 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm pointer-events-none">
                                     <Folder className="size-2.5" />
                                     {folderNameById.get(classroom.folderId) ?? ''}
