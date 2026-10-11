@@ -7,6 +7,7 @@
  */
 
 import { noopGenerationLogger, type GenerationLogger } from '../logger.js';
+import { DEFAULT_LANGUAGE_DIRECTIVE } from '../outline-generator.js';
 import { loadPBLV2Prompt } from './prompts/loader.js';
 import { computeInitialAssessment, reseatAssessmentTier } from './operations/kernel/proficiency.js';
 import { trimmedPBLText } from './readers.js';
@@ -92,7 +93,7 @@ export function emptyProject(
   // the authoritative UI locale (`targetLanguage`) when known and otherwise
   // left blank for the Hero locale-sync (hero.tsx) to fill on entry — it is
   // NEVER inferred from content here.
-  const languageDirective = input.courseContext.languageDirective?.trim();
+  const languageDirective = DEFAULT_LANGUAGE_DIRECTIVE; // English only for now
   const language = input.targetLanguage?.trim() ?? '';
 
   log.info(

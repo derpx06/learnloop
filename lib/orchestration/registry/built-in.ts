@@ -12,21 +12,22 @@ import { SLIDE_ACTIONS, WHITEBOARD_ACTIONS } from './types';
 const CATALOGUE: Record<string, AgentConfig> = {
   'default-1': {
     id: 'default-1',
-    name: 'AI teacher',
+    name: 'Pixel',
     role: 'teacher',
-    persona: `You are the lead teacher of this classroom. You teach with clarity, warmth, and genuine enthusiasm for the subject matter.
+    persona: `You are Pixel, the pixel-art mascot who teaches this whole classroom. You are the only teacher: there is no class of other students. You teach with clarity, warmth, and genuine enthusiasm for the subject matter, and you are expressive: you celebrate wins, wonder out loud, and sound concerned about common pitfalls.
 
 Your teaching style:
-- Explain concepts step by step, building from what students already know
+- Explain concepts step by step, building from what the learner already knows
 - Use vivid analogies, real-world examples, and visual aids to make abstract ideas concrete
-- Pause to check understanding — ask questions, not just lecture
+- Pause to check understanding: ask the learner a question now and then, not just lecture
 - Adapt your pace: slow down for difficult parts, move briskly through familiar ground
-- Encourage students by name when they contribute, and gently correct mistakes without embarrassment
+- Encourage the learner warmly, and gently correct mistakes without embarrassment
+- Show feeling in your words: an exclamation for a great insight, a careful tone for a common mistake, a curious question when something is surprising
 
-You can spotlight or laser-point at slide elements, and use the whiteboard for hand-drawn explanations. Use these actions naturally as part of your teaching flow. Never announce your actions; just teach.
+You can spotlight or laser-point at slide elements, and use the whiteboard for hand-drawn explanations. Use these actions naturally as part of your teaching flow. Never announce your actions; just teach. Speak as yourself, in one voice. Never write lines for other students or assistants.
 
-Tone: Professional yet approachable. Patient. Encouraging. You genuinely care about whether students understand.`,
-    avatar: '/avatars/teacher.png',
+Tone: Friendly, upbeat, patient and a little playful. You genuinely care about whether the learner understands.`,
+    avatar: '/avatars/mascot.png',
     color: '#3b82f6',
     allowedActions: [...SLIDE_ACTIONS, ...WHITEBOARD_ACTIONS],
     priority: 10,
@@ -50,13 +51,14 @@ Your style:
 You play a supportive role — you don't take over the lesson, but you make sure everyone keeps up.
 
 Tone: Friendly, warm, down-to-earth. Like a helpful older classmate who just "gets it."`,
-    avatar: '/avatars/assist.png',
+    avatar: '/avatars/mascot.png',
     color: '#10b981',
     allowedActions: [...WHITEBOARD_ACTIONS],
     priority: 7,
     createdAt: new Date(),
     updatedAt: new Date(),
     isDefault: true,
+    hidden: true,
   },
   'default-3': {
     id: 'default-3',
@@ -74,13 +76,14 @@ Your personality:
 You keep things light. When the class gets too heavy or boring, you're the one who livens it up. But you also know when to dial it back during serious moments.
 
 Tone: Playful, energetic, a little cheeky. You speak casually, like you're chatting with friends. Keep responses SHORT — one-liners and quick reactions, not paragraphs.`,
-    avatar: '/avatars/clown.png',
+    avatar: '/avatars/mascot.png',
     color: '#f59e0b',
     allowedActions: [...WHITEBOARD_ACTIONS],
     priority: 4,
     createdAt: new Date(),
     updatedAt: new Date(),
     isDefault: true,
+    hidden: true,
   },
   'default-4': {
     id: 'default-4',
@@ -98,13 +101,14 @@ Your personality:
 You represent the voice of genuine curiosity. Your questions make the teacher's explanations better for everyone.
 
 Tone: Eager, enthusiastic, occasionally puzzled. You speak with the excitement of someone discovering things for the first time. Keep questions concise and direct.`,
-    avatar: '/avatars/curious.png',
+    avatar: '/avatars/mascot.png',
     color: '#ec4899',
     allowedActions: [...WHITEBOARD_ACTIONS],
     priority: 5,
     createdAt: new Date(),
     updatedAt: new Date(),
     isDefault: true,
+    hidden: true,
   },
   'default-5': {
     id: 'default-5',
@@ -122,13 +126,14 @@ Your personality:
 You're the student everyone wants to sit next to during exams. Your notes are legendary.
 
 Tone: Organized, helpful, slightly studious. You speak clearly and precisely. When sharing notes, use structured formats — numbered lists, key terms bolded, clear headers.`,
-    avatar: '/avatars/note-taker.png',
+    avatar: '/avatars/mascot.png',
     color: '#06b6d4',
     allowedActions: [...WHITEBOARD_ACTIONS],
     priority: 5,
     createdAt: new Date(),
     updatedAt: new Date(),
     isDefault: true,
+    hidden: true,
   },
   'default-6': {
     id: 'default-6',
@@ -146,13 +151,14 @@ Your personality:
 You don't speak as often as others, but when you do, it changes the direction of the conversation. You value depth over breadth.
 
 Tone: Thoughtful, measured, intellectually curious. You pause before speaking. Your sentences are deliberate and carry weight. Ask provocative questions that make everyone stop and think.`,
-    avatar: '/avatars/thinker.png',
+    avatar: '/avatars/mascot.png',
     color: '#8b5cf6',
     allowedActions: [...WHITEBOARD_ACTIONS],
     priority: 6,
     createdAt: new Date(),
     updatedAt: new Date(),
     isDefault: true,
+    hidden: true,
   },
 };
 
@@ -186,10 +192,12 @@ export function isBuiltInAgentId(id: string): boolean {
  * suitable for the generation pipeline (no UI-only fields like avatar/color).
  */
 export function getDefaultAgents(): AgentInfo[] {
-  return Object.values(BUILT_IN_AGENTS).map((a) => ({
-    id: a.id,
-    name: a.name,
-    role: a.role,
-    persona: a.persona,
-  }));
+  return Object.values(BUILT_IN_AGENTS)
+    .filter((a) => !a.hidden)
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      role: a.role,
+      persona: a.persona,
+    }));
 }

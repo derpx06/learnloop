@@ -319,6 +319,7 @@
   },
   "stage": {
     "mascot": "मैस्कॉट",
+    "askMascot": "Pixel से सवाल पूछें",
     "currentScene": "मौजूदा दृश्य",
     "generating": "बनाया जा रहा है...",
     "paused": "रुका हुआ",
@@ -1312,7 +1313,7 @@
     "selectedAgents": "चुने गए एजेंट",
     "required": "ज़रूरी",
     "agentNames": {
-      "default-1": "AI शिक्षक",
+      "default-1": "Pixel",
       "default-2": "AI सहायक",
       "default-3": "कक्षा का मसखरा",
       "default-4": "जिज्ञासु मन",

@@ -32,7 +32,7 @@ describe('scene content model-output failures', () => {
     },
   );
 
-  it('rejects interactive HTML whose classic inline JavaScript cannot parse', async () => {
+  it('asks the model to repair interactive HTML whose inline JavaScript cannot parse, then rejects it if still broken', async () => {
     const errors: string[] = [];
     const aiCall: AICallFn = vi.fn(
       async () =>
@@ -43,6 +43,9 @@ describe('scene content model-output failures', () => {
     const content = await generateSceneContent(widgetOutline(), aiCall, {
       logger: {
         ...silentLogger,
+        warn(message) {
+          errors.push(String(message));
+        },
         error(message) {
           errors.push(String(message));
         },
@@ -52,10 +55,23 @@ describe('scene content model-output failures', () => {
 
     expect(content).toBeNull();
     expect(failures).toEqual([{ code: 'invalid-model-output' }]);
-    expect(aiCall).toHaveBeenCalledTimes(1);
+    expect(aiCall).toHaveBeenCalledTimes(2);
     expect(
       errors.some((message) => message.includes('script #2') && message.includes('counts')),
     ).toBe(true);
+  });
+
+  it('keeps the repaired page when the repair fixes the syntax', async () => {
+    const broken =
+      '<!DOCTYPE html><html><head></head><body><script type="application/json" id="widget-config">{"type":"simulation"}</script><script>state counts = [];</script></body></html>';
+    const fixed = broken.replace('state counts', 'const counts');
+    const aiCall: AICallFn = vi.fn().mockResolvedValueOnce(broken).mockResolvedValueOnce(fixed);
+
+    const content = await generateSceneContent(widgetOutline(), aiCall, { logger: silentLogger });
+
+    expect(aiCall).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(aiCall).mock.calls[1]![1]).toContain('SyntaxError in script #2');
+    expect(content && 'html' in content && content.html).toContain('const counts = [];');
   });
 
   it.each([

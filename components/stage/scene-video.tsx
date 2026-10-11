@@ -8,14 +8,35 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Film, Loader2, Presentation, RotateCcw } from 'lucide-react';
 
 import { useI18n } from '@/lib/hooks/use-i18n';
+import { useStageStore } from '@/lib/store';
+import { resolveSceneOutline } from '@/lib/agent/client/resolve-scene-outline';
+import type { Scene } from '@/lib/types/stage';
 import { cn } from '@/lib/utils';
 
-type Status = { status: 'none' | 'waiting' | 'queued' | 'running' | 'ready' | 'failed'; step?: string };
+/** Fired whenever a scene's narrated video starts or resumes; the lecture player pauses its narration on it. */
+export const SCENE_VIDEO_PLAY_EVENT = 'maic:scene-video-play';
 
-export function SceneVideo({ stageId, sceneId, slide }: { stageId: string; sceneId: string; slide: ReactNode }) {
+type Status = {
+  status: 'none' | 'waiting' | 'queued' | 'running' | 'ready' | 'failed';
+  step?: string;
+};
+
+export function SceneVideo({
+  stageId,
+  sceneId,
+  slide,
+}: {
+  stageId: string;
+  sceneId: string;
+  slide: ReactNode;
+}) {
   const { t } = useI18n();
   const [showSlide, setShowSlide] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  // A video module has its own voice: the lecture narration stays off from the moment it is on screen.
+  useEffect(() => {
+    window.dispatchEvent(new Event(SCENE_VIDEO_PLAY_EVENT));
+  }, [sceneId]);
   const api = `/api/classroom-video/${encodeURIComponent(stageId)}?scene=${encodeURIComponent(sceneId)}`;
 
   const start = useCallback(async () => {
@@ -67,7 +88,18 @@ export function SceneVideo({ stageId, sceneId, slide }: { stageId: string; scene
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-[#0e0e0e]">
           {status?.status === 'ready' ? (
-            <video key={sceneId} src={`${api}&file=1`} controls autoPlay playsInline className="h-full w-full object-contain" />
+            <video
+              key={sceneId}
+              src={`${api}&file=1`}
+              controls
+              autoPlay
+              playsInline
+              // The video has its own voice: whenever it plays or resumes, the lecture narration must stop.
+              data-scene-video
+              onLoadStart={() => window.dispatchEvent(new Event(SCENE_VIDEO_PLAY_EVENT))}
+              onPlay={() => window.dispatchEvent(new Event(SCENE_VIDEO_PLAY_EVENT))}
+              className="h-full w-full object-contain"
+            />
           ) : (
             <div className="max-w-md px-6 text-center text-gray-200">
               {status?.status === 'failed' ? (
@@ -75,7 +107,9 @@ export function SceneVideo({ stageId, sceneId, slide }: { stageId: string; scene
               ) : (
                 <Loader2 className="mx-auto mb-3 size-7 animate-spin text-orange-400" aria-hidden />
               )}
-              <p className="text-base font-medium" aria-live="polite">{label}</p>
+              <p className="text-base font-medium" aria-live="polite">
+                {label}
+              </p>
               <p className="mt-2 text-xs text-gray-400">{t('sceneVideo.note')}</p>
               {status?.status === 'failed' && (
                 <button
@@ -106,14 +140,38 @@ export function SceneVideo({ stageId, sceneId, slide }: { stageId: string; scene
             onClick={() => setShowSlide(slideView)}
             className={cn(
               'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors',
-              showSlide === slideView ? 'bg-white text-gray-900' : 'text-gray-200 hover:bg-white/10',
+              showSlide === slideView
+                ? 'bg-white text-gray-900'
+                : 'text-gray-200 hover:bg-white/10',
             )}
           >
-            {slideView ? <Presentation className="size-3" aria-hidden /> : <Film className="size-3" aria-hidden />}
+            {slideView ? (
+              <Presentation className="size-3" aria-hidden />
+            ) : (
+              <Film className="size-3" aria-hidden />
+            )}
             {t(slideView ? 'sceneVideo.slide' : 'sceneVideo.video')}
           </button>
         ))}
       </div>
     </div>
   );
+}
+
+/**
+ * Whether a scene is one the outline marked "Video": the narrated video stands in for the slide, so the lecture's
+ * own tutor (mascot, narration) stays out of the way.
+ */
+export function useIsVideoScene(scene: Scene | null | undefined): boolean {
+  const outlines = useStageStore((s) => s.outlines);
+  return (
+    !!scene &&
+    scene.type === 'slide' &&
+    resolveSceneOutline(scene, outlines).presentation === 'video'
+  );
+}
+
+/** The narrated video on screen, if the current scene shows one. */
+export function currentSceneVideo(): HTMLVideoElement | null {
+  return document.querySelector<HTMLVideoElement>('video[data-scene-video]');
 }

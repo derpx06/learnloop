@@ -138,7 +138,10 @@ export function clipVoice(input: {
   /** An explicit voice a retry uses instead. */
   override?: ResolvedVoice;
 }): { voice: ResolvedVoice; globalVoice: ResolvedVoice } | null {
-  const { target, bound } = input;
+  const { target } = input;
+  // ElevenLabs speaks every line in the one product voice (see lib/audio/tts-providers.ts), so a voice an old
+  // classroom bound to its teacher is not consulted.
+  const bound = target.providerId === 'elevenlabs-tts' ? undefined : input.bound;
   const configs = providersConfig(target);
   const globalVoice: ResolvedVoice = {
     providerId: target.providerId,

@@ -100,6 +100,7 @@ import {
   resolveTTSModelForVoice,
   TTS_PROVIDERS,
   DEFAULT_TTS_VOICES,
+  UNIFIED_ELEVENLABS_VOICE_ID,
 } from './constants';
 import { downloadAudio, QwenVoiceCloneError, synthesizeQwenVoiceClone } from './qwen-voice-clone';
 import { evictQwenVoiceRegistrationMemo } from './qwen-voice-clone-registration';
@@ -1290,7 +1291,7 @@ function sampleRateFromL16Mime(mime: unknown): number {
  * the video maker uses (video-maker/gen.py, same default), so a learner hears one consistent character.
  * `VIDEO_VOICE_ID` changes it for both at once.
  */
-const UNIFIED_ELEVENLABS_VOICE = process.env.VIDEO_VOICE_ID?.trim() || 'bIHbv24MWmeRgasZH58o'; // Will
+const UNIFIED_ELEVENLABS_VOICE = process.env.VIDEO_VOICE_ID?.trim() || UNIFIED_ELEVENLABS_VOICE_ID;
 
 /**
  * ElevenLabs TTS implementation (direct API call with voice-specific endpoint)

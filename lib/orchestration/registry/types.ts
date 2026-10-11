@@ -22,6 +22,8 @@ export interface AgentConfig {
   createdAt: Date;
   updatedAt: Date;
   isDefault: boolean; // Is this a default template?
+  /** Kept so stored classrooms still resolve it, but not offered in pickers. */
+  hidden?: boolean;
 
   // LLM-generated agent fields
   isGenerated?: boolean; // true for LLM-generated agents

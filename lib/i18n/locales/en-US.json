@@ -248,6 +248,8 @@
     },
     "interactiveRuntimeError": {
       "title": "This interactive failed to run",
+      "fixing": "This interactive hit an error. Fixing it automatically…",
+      "fixFailed": "Could not fix it automatically",
       "dismiss": "Dismiss"
     },
     "tabs": {
@@ -319,6 +321,7 @@
   },
   "stage": {
     "mascot": "Mascot",
+    "askMascot": "Ask Pixel a question",
     "currentScene": "Current Scene",
     "generating": "Generating...",
     "paused": "Paused",
@@ -1313,7 +1316,7 @@
     "selectedAgents": "Selected Agents",
     "required": "Required",
     "agentNames": {
-      "default-1": "AI Teacher",
+      "default-1": "Pixel",
       "default-2": "AI Assistant",
       "default-3": "Class Clown",
       "default-4": "Curious Mind",
@@ -1326,7 +1329,7 @@
       "student": "Student"
     },
     "agentDescriptions": {
-      "default-1": "Lead teacher with clear and structured explanations",
+      "default-1": "Pixel, the mascot who teaches the whole class",
       "default-2": "Supports learning and helps clarify key points",
       "default-3": "Brings humor and energy to the classroom",
       "default-4": "Always curious, loves asking why and how",

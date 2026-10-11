@@ -141,7 +141,7 @@ Example mobile-safe layout:
 
 ### 2. Reset Button - MUST WORK CORRECTLY
 - **Reset button MUST return simulation to initial state**
-- Common bug: Button changes text to "重新开始" but clicking it doesn't reset
+- Common bug: Button changes text to "Restart" but clicking it doesn't reset
 - Solution: Use a separate reset function, or check state properly
 
 Correct implementation:
@@ -164,7 +164,7 @@ function resetSimulation() {
   state.ended = false;
   state.posX = 50;  // Reset to initial position!
   state.velocity = 0;  // Reset velocity!
-  updateButton('启动');
+  updateButton('Start');
   draw();
 }
 
@@ -172,7 +172,7 @@ function resetSimulation() {
 function onSimulationEnd() {
   state.running = false;
   state.ended = true;
-  updateButton('重新开始');
+  updateButton('Restart');
 }
 
 function updateButton(text) {
@@ -183,10 +183,10 @@ function updateButton(text) {
 ### 3. Button State Management
 - Use clear state variables: \`running\`, \`paused\`, \`ended\`
 - Button text should reflect what will happen when clicked:
-  - "启动" / "开始" → Start simulation
-  - "暂停" / "暂停" → Pause running simulation
-  - "继续" / "继续" → Resume paused simulation
-  - "重新开始" / "重试" → Reset and start fresh (when ended)
+  - "Start" → Start simulation
+  - "Pause" → Pause running simulation
+  - "Resume" → Resume paused simulation
+  - "Restart" → Reset and start fresh (when ended)
 - One button should NOT do different things based on text alone
 
 ### 4. Touch-Friendly Controls
@@ -206,11 +206,11 @@ function updateButton(text) {
 - Show current state in UI (running indicator, paused icon)
 - Highlight end boundary or target
 - Show success/failure message when simulation ends
-- Animate the "重新开始" button appearance
+- Animate the "Restart" button appearance
 
 ### 7. Visible Animation (CRITICAL)
 
-**When the user clicks "启动" (Start), there MUST be OBVIOUS visual animation.**
+**When the user clicks "Start", there MUST be OBVIOUS visual animation.**
 
 #### Animation Requirements:
 1. **Moving objects**: Objects should visibly move, rotate, or change when simulation runs
@@ -411,7 +411,15 @@ updateReveal(); // Initial state, before any user action.
 // directly; each path renders and publishes its current state.
 \`\`\`
 
-If the activity has an apply/run step, capture the inputs a run actually used when it starts, and write them to \`rendered\` only after that run has successfully become the displayed result. A cancelled or superseded run must not update \`rendered\`, and a parameter edit alone must never advance it.",
+If the activity has an apply/run step, capture the inputs a run actually used when it starts, and write them to \`rendered\` only after that run has successfully become the displayed result. A cancelled or superseded run must not update \`rendered\`, and a parameter edit alone must never advance it.
+
+## Runtime safety (the page must run without errors)
+- No function may call itself through another function: a reset/init/load function must NOT call a function that calls it back. Keep data loading, state reset and drawing as separate one-way steps (load → reset state → draw).
+- Event handlers must not dispatch events that trigger the same handler, and setting an input's value must not be followed by \`dispatchEvent\` on it inside its own listener.
+- Look up every element after the DOM exists and check it is not null before use; every id you query must exist in the HTML.
+- Every \`requestAnimationFrame\` / \`setInterval\` loop must have a clear stop condition, and starting twice must not create two loops.
+- Wrap setup code in try/catch only to report errors, never to hide broken logic.
+- All visible text (labels, buttons, messages, alerts) must be in English.",
     "user": "Create a simulation widget for: Energy transfer
 
 ## Concept Overview
@@ -433,7 +441,7 @@ energy
 
 ## Language
 
-Teach in English.
+Deliver the entire course in English: slide text, narration, quiz questions, and every label, button and message in interactive pages. Do not use any other language.
 
 ---
 
@@ -454,9 +462,9 @@ Generate a complete, interactive HTML simulation with these MANDATORY features:
 
 ### Button Logic (CRITICAL)
 1. **Main button MUST handle all states correctly:**
-   - "启动" → Starts simulation
-   - "暂停" → Pauses running simulation
-   - "重新开始" → Resets to initial state, then starts fresh
+   - "Start" → Starts simulation
+   - "Pause" → Pauses running simulation
+   - "Restart" → Resets to initial state, then starts fresh
 2. **Reset function MUST reset ALL state variables** (position, velocity, time, etc.)
 3. Use clear state tracking: \`{ running: boolean, ended: boolean, paused: boolean }\`
 
@@ -529,7 +537,7 @@ It does **NOT** provide a right-side briefing tab, resource tab, reference drawe
 
 ## Hard rules
 
-1. **Content language — strict, EVERY text field.** Policy: **\`Reply in English.\`**. A BCP-47 code (\`zh-CN\`, \`zh-TW\`, \`en-US\`, \`ja-JP\`, \`ru-RU\`, \`ar-SA\`) → reply only in that language; a nuanced instruction (e.g. "中文为主，英文技术术语保留原文") → follow it literally. Applies to every field — project info, \`gains\`, role fields, every milestone field, every microtask field. Code samples, API names, well-known technical terms (\`HashMap\`, \`pandas\`, \`React\`) stay native. Classroom context: \`Reply in English.\`.
+1. **Content language — strict, EVERY text field.** Policy: **\`Deliver the entire course in English: slide text, narration, quiz questions, and every label, button and message in interactive pages. Do not use any other language.\`**. A BCP-47 code (\`zh-CN\`, \`zh-TW\`, \`en-US\`, \`ja-JP\`, \`ru-RU\`, \`ar-SA\`) → reply only in that language; a nuanced instruction (e.g. "中文为主，英文技术术语保留原文") → follow it literally. Applies to every field — project info, \`gains\`, role fields, every milestone field, every microtask field. Code samples, API names, well-known technical terms (\`HashMap\`, \`pandas\`, \`React\`) stay native. Classroom context: \`Deliver the entire course in English: slide text, narration, quiz questions, and every label, button and message in interactive pages. Do not use any other language.\`.
 
 2. **Stay on the actual topic — no template substitution.** \`title\` / \`description\` / \`learningObjective\` and every milestone/microtask/hint must derive from the outline metadata above. Rephrase, tighten, translate — but NEVER swap in a different "common teaching project" from training data.
 
@@ -813,7 +821,7 @@ Test Points: 1. Injected collaborators
 Question Count: 1, Difficulty: easy, Question Types: single
 
 ## Language Directive
-Teach in English.
+Deliver the entire course in English: slide text, narration, quiz questions, and every label, button and message in interactive pages. Do not use any other language.
 
 Output a JSON array directly (no explanation, no code blocks, no LaTeX). Each choice option MUST be \`{ "label": "<content text>", "value": "<one ASCII uppercase letter A-Z>" }\`. \`value\` is an enum A-Z and is never the option content; \`label\` is the content text and is never just the letter. Never reverse them (invalid: \`{ "value": "(6, 2)", "label": "A" }\`). \`answer\` MUST be an array of those \`value\` letters, never the content text:
 [{"id":"q1","type":"single","question":"Question text","options":[{"label":"Option A content","value":"A"},{"label":"Option B content","value":"B"},{"label":"Option C content","value":"C"},{"label":"Option D content","value":"D"}],"answer":["A"]}]",
@@ -1806,7 +1814,7 @@ Output valid JSON only. No explanations, no code blocks, no additional text.",
 Based on the scene information above, generate a complete Canvas/PPT component for one page.
 
 ## Language Directive
-Teach in English.
+Deliver the entire course in English: slide text, narration, quiz questions, and every label, button and message in interactive pages. Do not use any other language.
 
 **Must Follow**:
 

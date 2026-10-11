@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { generateSceneContent, generateWidgetContent } from '@openmaic/generation';
+import {
+  DEFAULT_LANGUAGE_DIRECTIVE,
+  generateSceneContent,
+  generateWidgetContent,
+} from '@openmaic/generation';
 import type { AICallFn } from '@openmaic/generation';
 import type { GeneratedInteractiveContent, SceneOutline } from '@openmaic/generation';
 
@@ -71,7 +75,9 @@ describe('procedural-skill widget content routing', () => {
     expect(widgetPrompt.user).toContain('Inspect the device');
     expect(widgetPrompt.user).toContain('No visible damage');
     expect(widgetPrompt.user).toContain('Unsafe readings require stopping and rechecking');
-    expect(widgetPrompt.user).toContain(DIRECTIVE);
+    // English only for now: a passed directive is replaced by the English one.
+    expect(widgetPrompt.user).toContain(DEFAULT_LANGUAGE_DIRECTIVE);
+    expect(widgetPrompt.user).not.toContain(DIRECTIVE);
     expect(widgetPrompt.user).not.toContain('{{languageDirective}}');
     expect(widgetPrompt.user).not.toContain('{{');
   });

@@ -6,6 +6,7 @@ import {
   isQwenCloneVoice,
   isQwenVoiceCloneModel,
   resolveTTSModelForVoice,
+  UNIFIED_ELEVENLABS_VOICE_ID,
   TTS_PROVIDERS,
   voiceServesModel,
 } from '@/lib/audio/constants';
@@ -96,6 +97,15 @@ export function resolveAgentVoice(
   enabledProviders: ProviderWithVoices[],
   overrides?: AgentVoiceOverrides,
 ): ResolvedVoice | null {
+  // One voice for everyone: where ElevenLabs is enabled, every agent speaks with the product voice.
+  const eleven = enabledProviders.find((p) => p.providerId === 'elevenlabs-tts');
+  if (eleven) {
+    return {
+      providerId: 'elevenlabs-tts',
+      modelId: eleven.modelGroups[0]?.modelId,
+      voiceId: UNIFIED_ELEVENLABS_VOICE_ID,
+    };
+  }
   // Candidates in priority order: the user's persisted per-agent override
   // (settings store — survives reloads; registry records for default/generated
   // agents do not), then the agent's own voiceConfig. Each is honored only

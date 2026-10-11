@@ -86,11 +86,9 @@ import {
   touchRunCourseIn,
 } from './document';
 import {
-  advertisedVoices,
   clipProviderConfig,
   clipVoice,
   clipVoiceAfterMissingClone,
-  narratorVoiceForGeneration,
   slotVoice,
 } from './narration-voice';
 import {
@@ -152,60 +150,8 @@ import type {
 
 const log = createLogger('GenerationRun');
 
-/** The avatars the agent-profiles step may pick from, as the generation preview offers them. */
-const AGENT_AVATARS = [
-  {
-    path: '/avatars/teacher.png',
-    desc: 'Male teacher with glasses, holding a book, green background',
-  },
-  {
-    path: '/avatars/teacher-2.png',
-    desc: 'Female teacher with long dark hair, blue traditional outfit, gentle expression',
-  },
-  {
-    path: '/avatars/assist.png',
-    desc: 'Young female assistant with glasses, pink background, friendly smile',
-  },
-  {
-    path: '/avatars/assist-2.png',
-    desc: 'Young female in orange top and purple overalls, cheerful and approachable',
-  },
-  {
-    path: '/avatars/clown.png',
-    desc: 'Energetic girl with glasses pointing up, green shirt, lively and fun',
-  },
-  {
-    path: '/avatars/clown-2.png',
-    desc: 'Playful girl with curly hair doing rock gesture, blue shirt, humorous vibe',
-  },
-  {
-    path: '/avatars/curious.png',
-    desc: 'Surprised boy with glasses, hand on cheek, curious expression',
-  },
-  {
-    path: '/avatars/curious-2.png',
-    desc: 'Boy with backpack holding a book and question mark bubble, inquisitive',
-  },
-  {
-    path: '/avatars/note-taker.png',
-    desc: 'Studious boy with glasses, blue shirt, calm and organized',
-  },
-  {
-    path: '/avatars/note-taker-2.png',
-    desc: 'Active boy with yellow backpack waving, blue outfit, enthusiastic learner',
-  },
-  {
-    path: '/avatars/thinker.png',
-    desc: 'Thoughtful girl with hand on chin, purple background, contemplative',
-  },
-  {
-    path: '/avatars/thinker-2.png',
-    desc: 'Girl reading a book intently, long dark hair, intellectual and focused',
-  },
-];
-
 /** The preset agents a learner has before choosing any (the browser's settings default). */
-export const DEFAULT_PRESET_AGENT_IDS = ['default-1', 'default-2', 'default-3'];
+export const DEFAULT_PRESET_AGENT_IDS = ['default-1'];
 
 /** The topic a stage is named after until the outline names the course. */
 function topicFromRequirement(requirement: string): string {
@@ -914,58 +860,8 @@ async function executeClaimedRun(
           : {}),
       };
     };
-    let result: GenerationRunAgentsResult;
-    if (input.agents.mode === 'auto') {
-      try {
-        const target = await services.narrationTarget(owner);
-        const profiles = await withDeadline(
-          'agents',
-          STEP_DEADLINES_MS.agentProfiles,
-          signal,
-          (callSignal) =>
-            services.agentProfiles(
-              owner,
-              {
-                stageInfo: { name, description: '' },
-                sceneOutlines: outlines.map((o) => ({
-                  title: o.title,
-                  description: o.description,
-                })),
-                languageDirective,
-                availableAvatars: AGENT_AVATARS.map((a) => a.path),
-                avatarDescriptions: AGENT_AVATARS.map((a) => ({ path: a.path, desc: a.desc })),
-                availableVoices: target ? advertisedVoices(target) : [],
-                narratorVoice: target ? narratorVoiceForGeneration(target, input.voice) : undefined,
-              },
-              { log, signal: callSignal },
-            ),
-        );
-        result = {
-          agents: profiles.map((agent) => ({
-            id: agent.id,
-            name: agent.name,
-            role: agent.role,
-            persona: agent.persona,
-          })),
-          agentIds: profiles.map((agent) => agent.id),
-          generatedAgentConfigs: profiles,
-        };
-      } catch (error) {
-        if (isAbortError(error)) throw error;
-        // A host failure no retry helps pauses the run here instead.
-        if (isNonRetryableHostFailure(error)) throw error;
-        // As the browser does: the learner's selected preset agents teach.
-        log.warn(`run ${run.id}: agent generation failed, falling back to presets:`, error);
-        // Never an empty roster: without a selection, the browser's default one.
-        const selected = input.agents.presetAgentIds ?? [];
-        result = await presets(selected.length > 0 ? selected : DEFAULT_PRESET_AGENT_IDS);
-      }
-    } else {
-      // No agents selected: the default presets, as the learner's selection
-      // starts out.
-      const selected = input.agents.agentIds;
-      result = await presets(selected.length > 0 ? selected : DEFAULT_PRESET_AGENT_IDS);
-    }
+    // The mascot is the one teacher of every course: no per-course cast is generated.
+    const result: GenerationRunAgentsResult = await presets(DEFAULT_PRESET_AGENT_IDS);
     const now = Date.now();
     // The diagnosis map rides on the stored course, read back by the
     // learner model (lib/learner) when a quiz is submitted.

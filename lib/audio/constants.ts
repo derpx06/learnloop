@@ -1677,6 +1677,12 @@ export const ASR_PROVIDERS: Record<BuiltInASRProviderId, ASRProviderConfig> = {
  * Default voice for each TTS provider.
  * Used when switching providers or testing a non-active provider.
  */
+/**
+ * The one ElevenLabs voice the whole product speaks with (Will, the voice the video maker uses). Narration,
+ * teachers, discussions and the mascot all use it, so a learner hears one consistent character.
+ */
+export const UNIFIED_ELEVENLABS_VOICE_ID = 'bIHbv24MWmeRgasZH58o';
+
 export const DEFAULT_TTS_VOICES: Record<BuiltInTTSProviderId, string> = {
   'openai-tts': 'alloy',
   'azure-tts': 'zh-CN-XiaoxiaoNeural',
@@ -1684,7 +1690,7 @@ export const DEFAULT_TTS_VOICES: Record<BuiltInTTSProviderId, string> = {
   'qwen-tts': 'Cherry',
   'voxcpm-tts': VOXCPM_AUTO_VOICE_ID,
   'doubao-tts': 'zh_female_vv_uranus_bigtts',
-  'elevenlabs-tts': 'EXAVITQu4vr4xnSDxMaL',
+  'elevenlabs-tts': UNIFIED_ELEVENLABS_VOICE_ID,
   'minimax-tts': 'female-yujie',
   'google-tts': 'Kore',
   'lemonade-tts': 'af_heart',
