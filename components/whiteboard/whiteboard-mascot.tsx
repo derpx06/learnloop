@@ -15,6 +15,8 @@ import { MascotSprite } from '@/components/stage/mascot-overlay';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { useAgent } from '@/lib/tldraw-agent/client/agent/TldrawAgentAppProvider';
 
+import { useSpokenReplies } from './use-spoken-replies';
+
 const SIZE = 180;
 const IDLE_SIZE = 130;
 /** A drawing counts as in progress this long after its last shape change. */
@@ -43,6 +45,8 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
 
   const generating = useValue('mascot-generating', () => agent.requests.isGenerating(), [agent]);
   const history = useValue('mascot-history', () => agent.chat.getHistory(), [agent]);
+  // the AI's explanations are said aloud; the mascot explains for as long as it speaks
+  const spoken = useSpokenReplies(history, generating);
 
   // Shapes the professor or the AI draw move the mascot to them.
   useEffect(() => {
@@ -86,13 +90,14 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
   }, []);
 
   const phase: Phase = useMemo(() => {
+    if (spoken) return 'explain';
     if (generating && (!focus || focus.who !== 'ai' || now - focus.at > WRITE_MS))
       return 'thinking';
     if (!focus) return 'idle';
     if (now - focus.at < WRITE_MS) return 'write';
     const settled = focus.who === 'ai' ? Math.max(focus.at, aiDoneAt) : focus.at;
     return now - settled < EXPLAIN_MS ? 'explain' : 'idle';
-  }, [generating, focus, now, aiDoneAt]);
+  }, [spoken, generating, focus, now, aiDoneAt]);
 
   // Where the mascot stands: beside the newest drawing, in screen space, inside the board.
   const place = useValue(
@@ -123,6 +128,7 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
   );
 
   const bubble = useMemo(() => {
+    if (spoken) return spoken;
     if (phase === 'idle') return '';
     if (phase === 'thinking' || focus?.who === 'ai') {
       for (let i = history.length - 1; i >= 0; i--) {
@@ -140,7 +146,7 @@ export function WhiteboardMascot({ speech }: { speech?: string | null }) {
     const last = focus?.ids.at(-1);
     const note = last ? (editor.getShape(last)?.meta.note as string | undefined) : undefined;
     return note ? note.replace(NOTE_PREFIX, '') : '';
-  }, [phase, focus, history, speech, editor, t]);
+  }, [spoken, phase, focus, history, speech, editor, t]);
 
   const gif =
     phase === 'idle'
