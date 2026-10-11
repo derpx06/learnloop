@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,8 +37,6 @@ interface OutlinesEditorProps {
   onChange: (outlines: SceneOutline[]) => void;
   onConfirm: () => void;
   onBack: () => void;
-  alwaysReview?: boolean;
-  onAlwaysReviewChange?: (enabled: boolean) => void;
   isLoading?: boolean;
   /** SSE is still pumping outlines into this editor — render read-only. */
   isStreaming?: boolean;
@@ -91,7 +88,8 @@ const VIDEO_THEME: (typeof TYPE_THEME)[SceneType] = {
   accent: 'bg-orange-500',
   dot: 'bg-orange-400',
 };
-const isVideoOutline = (outline: SceneOutline) => outline.type === 'slide' && outline.presentation === 'video';
+const isVideoOutline = (outline: SceneOutline) =>
+  outline.type === 'slide' && outline.presentation === 'video';
 
 function normalizeOrder(outlines: SceneOutline[]): SceneOutline[] {
   return outlines.map((outline, index) => ({
@@ -122,8 +120,6 @@ export function OutlinesEditor({
   onChange,
   onConfirm,
   onBack,
-  alwaysReview = false,
-  onAlwaysReviewChange,
   isLoading = false,
   isStreaming = false,
   onCollapse,
@@ -143,6 +139,15 @@ export function OutlinesEditor({
   const blockingCount = countBlockingOutlines(outlines);
   const totalCount = outlines.length;
   const readyCount = totalCount - blockingCount;
+  // "5 Slide · 1 Video · 1 Quiz": what the course will contain, so the plan is clear before it is approved
+  const planSummary = (() => {
+    const counts = new Map<string, number>();
+    for (const o of outlines) {
+      const label = isVideoOutline(o) ? t('generation.sceneTypeVideo') : sceneTypeLabel(o.type);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts].map(([label, n]) => `${n} ${label}`).join(' · ');
+  })();
   const firstBlockingId =
     blockingCount > 0 ? outlines.find((o) => validateOutline(o).length > 0)?.id : undefined;
   const scrollToFirstBlocking = () => {
@@ -366,21 +371,7 @@ export function OutlinesEditor({
 
       {/* Footer */}
       <div className="relative flex flex-col gap-3 border-t border-border/40 bg-gradient-to-t from-background/95 to-transparent px-6 py-4 md:flex-row md:items-center md:justify-between md:px-10 md:py-5">
-        <label
-          className={cn(
-            'flex cursor-pointer items-center gap-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground',
-            isLoading && 'cursor-not-allowed opacity-60',
-          )}
-        >
-          <Checkbox
-            checked={alwaysReview}
-            onCheckedChange={(checked) => onAlwaysReviewChange?.(checked === true)}
-            disabled={isLoading}
-            aria-label={t('generation.alwaysReviewOutlines')}
-            className="size-4"
-          />
-          <span>{t('generation.alwaysReviewOutlines')}</span>
-        </label>
+        <p className="text-sm text-muted-foreground">{planSummary}</p>
 
         <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:gap-2">
           <Button
@@ -647,12 +638,21 @@ function SceneRow({
                   type={outline.type}
                   video={isVideoOutline(outline)}
                   onChange={(type) => {
-                    const { presentation: _drop, ...rest }: SceneOutline = changeOutlineType(outline, type);
+                    const { presentation: _drop, ...rest }: SceneOutline = changeOutlineType(
+                      outline,
+                      type,
+                    );
                     onReplace(rest);
                   }}
-                  onVideo={() => onReplace({ ...changeOutlineType(outline, 'slide'), presentation: 'video' })}
+                  onVideo={() =>
+                    onReplace({ ...changeOutlineType(outline, 'slide'), presentation: 'video' })
+                  }
                   disabled={disabled}
-                  label={isVideoOutline(outline) ? t('generation.sceneTypeVideo') : sceneTypeLabel(outline.type)}
+                  label={
+                    isVideoOutline(outline)
+                      ? t('generation.sceneTypeVideo')
+                      : sceneTypeLabel(outline.type)
+                  }
                   theme={isVideoOutline(outline) ? VIDEO_THEME : theme}
                   connected={!disabled && outline.type !== 'slide'}
                 />

@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { OutlinesEditor } from '@/components/generation/outlines-editor';
 import { cn } from '@/lib/utils';
-import { useSettingsStore } from '@/lib/store/settings';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { useModelCapabilities } from '@/lib/model-settings/use-model-settings';
 import type { SceneOutline } from '@/lib/types/generation';
@@ -85,8 +84,6 @@ function GenerationPreviewContent() {
   const agentRevealShownRef = useRef(false);
   // Whether this page has caught up with the run yet.
   const attachedRef = useRef(false);
-  const reviewOutlineEnabled = useSettingsStore((s) => s.reviewOutlineEnabled);
-  const setReviewOutlineEnabled = useSettingsStore((s) => s.setReviewOutlineEnabled);
 
   useEffect(() => {
     if (runId) outlineReviewIntentRef.current = readReviewIntent(runId);
@@ -404,8 +401,6 @@ function GenerationPreviewContent() {
               onChange={handleOutlinesChange}
               onConfirm={handleConfirmOutlines}
               onBack={goBackToHome}
-              alwaysReview={reviewOutlineEnabled}
-              onAlwaysReviewChange={setReviewOutlineEnabled}
               isLoading={isConfirmingOutlines}
               isStreaming={isOutlineStreaming}
               onCollapse={isOutlineStreaming ? handleCollapseEditor : undefined}
