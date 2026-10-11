@@ -57,7 +57,9 @@ export function boardHref(board: SavedBoard): string {
 
 /** A new, empty whiteboard that belongs to no course; returns its id. Its title is set after the first discussion. */
 export function createOpenBoard(accountKey: string): string {
-  const id = `wb-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  // getRandomValues works on plain-http pages too; randomUUID exists only on secure ones
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const id = `wb-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
   try {
     write(accountKey, [
       { stageId: id, kind: 'open', name: '', updatedAt: Date.now() },
