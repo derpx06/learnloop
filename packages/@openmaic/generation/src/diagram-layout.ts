@@ -400,6 +400,7 @@ function layoutOnce(d: Raw): { els: Raw[]; scale: number; bw: number; bh: number
   const items: Item[] = [];
   const real = [...boxes.values()].filter((b) => !b.phantom);
 
+  const boxed: { x0: number; y0: number; x1: number; y1: number }[] = [];
   groups.forEach((g, k) => {
     const bs = g.nodes.map((i) => boxes.get(i)!);
     const pad = 12;
@@ -416,7 +417,13 @@ function layoutOnce(d: Raw): { els: Raw[]; scale: number; bw: number; bh: number
     };
     // one outline is honest only when no outsider sits inside it (a subtree); a scattered set (a search path) gets a ring per member
     const outsider = [...boxes.values()].some((b) => !b.phantom && !g.nodes.includes(b.id) && b.x > hull.x0 && b.x < hull.x1 && b.y > hull.y0 && b.y < hull.y1);
-    if (!outsider) items.push({ kind: 'group', ...hull, color: GROUP_COLORS[k] });
+    // two outlines that cross each other read as a tangle: only nested or apart is allowed
+    const crosses = boxed.some((o) => {
+      const meet = hull.x0 < o.x1 && o.x0 < hull.x1 && hull.y0 < o.y1 && o.y0 < hull.y1;
+      const nested = (hull.x0 <= o.x0 && hull.y0 <= o.y0 && hull.x1 >= o.x1 && hull.y1 >= o.y1) || (o.x0 <= hull.x0 && o.y0 <= hull.y0 && o.x1 >= hull.x1 && o.y1 >= hull.y1);
+      return meet && !nested;
+    });
+    if (!outsider && !crosses) (items.push({ kind: 'group', ...hull, color: GROUP_COLORS[k] }), boxed.push(hull));
     else
       for (const b of bs)
         items.push({ kind: 'group', x0: b.x - b.w / 2 - 6, y0: b.y - b.h / 2 - 6, x1: b.x + b.w / 2 + 6, y1: b.y + b.h / 2 + 6, color: GROUP_COLORS[k], ring: b.round });
@@ -461,8 +468,17 @@ function layoutOnce(d: Raw): { els: Raw[]; scale: number; bw: number; bh: number
     }
     items.push({ kind: 'edge', p0, p1, curve, directed });
     if (e.label) {
-      const [mx, my] = curve ? [(p0[0] + 2 * curve[0] + p1[0]) / 4, (p0[1] + 2 * curve[1] + p1[1]) / 4] : [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
-      items.push({ kind: 'elabel', text: e.label, x: mx, y: my, w: textW(e.label, NOTE_FONT) + 12 });
+      // slide the label along its edge until it clears earlier labels and the nodes
+      const w = textW(e.label, NOTE_FONT) + 12, h = NOTE_FONT * LINE_H;
+      const at = (t: number): [number, number] => {
+        const u = 1 - t;
+        return curve ? [u * u * p0[0] + 2 * u * t * curve[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * curve[1] + t * t * p1[1]] : [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t];
+      };
+      const clash = ([x, y]: [number, number]) =>
+        items.some((it) => it.kind === 'elabel' && Math.abs((it.x as number) - x) < ((it.w as number) + w) / 2 + 6 && Math.abs((it.y as number) - y) < h + 10) ||
+        [...boxes.values()].some((b) => !b.phantom && Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2);
+      const spot = [0.5, 0.65, 0.35, 0.75, 0.25].map(at).find((pt) => !clash(pt)) ?? at(0.5);
+      items.push({ kind: 'elabel', text: e.label, x: spot[0], y: spot[1], w });
     }
   }
   for (const b of real) {

@@ -82,6 +82,18 @@ describe('layoutDiagram', () => {
     expect(rings).toHaveLength(3 + 0); // one ring per member (the legend swatch is a rounded box)
   });
 
+  it('never draws two group outlines that cross each other', () => {
+    const els = lay({ ...anatomy, groups: [{ nodes: ['B', 'C'], label: 'Siblings' }, { nodes: ['B', 'D', 'E'], label: 'Subtree' }] });
+    const outlines = els.filter((e) => e.type === 'shape' && !e.text && e.outline?.style === 'dashed' && !e.fixedRatio && e.width > 40);
+    for (let i = 0; i < outlines.length; i++)
+      for (let j = i + 1; j < outlines.length; j++) {
+        const a = box(outlines[i]), b = box(outlines[j]);
+        const meet = a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+        const nested = (a.x0 <= b.x0 && a.y0 <= b.y0 && a.x1 >= b.x1 && a.y1 >= b.y1) || (b.x0 <= a.x0 && b.y0 <= a.y0 && b.x1 >= a.x1 && b.y1 >= a.y1);
+        expect(meet && !nested).toBe(false);
+      }
+  });
+
   it('compresses spacing before shrinking text in a cramped box', () => {
     const chain = { type: 'diagram', left: 60, top: 100, width: 260, height: 420, layout: 'flow', direction: 'down', nodes: ['Read n', 'Is n even?', 'Print Even', 'Print Odd', 'End'].map((l) => ({ id: l, label: l })),
       edges: [['Read n', 'Is n even?'], ['Is n even?', 'Print Even'], ['Is n even?', 'Print Odd'], ['Print Even', 'End'], ['Print Odd', 'End']].map(([from, to]) => ({ from, to })) };
