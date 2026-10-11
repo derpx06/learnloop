@@ -1,0 +1,98 @@
+/**
+ * The course whiteboard's agent: the vendored tldraw agent (lib/tldraw-agent)
+ * asks for canvas actions, and this streams them back from the deployment's
+ * classroom model. It replaces the template's Cloudflare worker, keeping its
+ * prompt and its incremental JSON parsing.
+ */
+import type { NextRequest } from 'next/server';
+import type { ModelMessage } from 'ai';
+
+import { streamLLM } from '@/lib/ai/llm';
+import { resolveModelFromRequest } from '@/lib/server/resolve-model';
+import { closeAndParseJson } from '@/lib/tldraw-agent/server/closeAndParseJson';
+import { buildMessages } from '@/lib/tldraw-agent/server/prompt/buildMessages';
+import { buildSystemPrompt } from '@/lib/tldraw-agent/server/prompt/buildSystemPrompt';
+import type { AgentAction } from '@/lib/tldraw-agent/shared/types/AgentAction';
+import type { AgentPrompt } from '@/lib/tldraw-agent/shared/types/AgentPrompt';
+import type { Streaming } from '@/lib/tldraw-agent/shared/types/Streaming';
+
+export interface WhiteboardCourse {
+  name: string;
+  description?: string;
+}
+
+function courseSection(course: WhiteboardCourse): string {
+  const about = course.description?.trim()
+    ? `\n\nAbout the course: ${course.description.trim()}`
+    : '';
+  return `## Course
+
+The user is a learner studying the course "${course.name}" in LearnLoop, and this whiteboard belongs to that course. When they ask you to explain, sketch or summarize something, ground it in this course and draw it so it teaches: clear labels, simple diagrams, one idea at a time.${about}`;
+}
+
+/** Models often wrap JSON in a ```json fence even when told not to; the parser needs raw JSON. */
+function stripCodeFence(text: string): string {
+  return text.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
+}
+
+/**
+ * Stream the model's actions for one agent prompt. Each action is yielded as
+ * it grows (`complete: false`) and once more when the next one starts or the
+ * response ends (`complete: true`), which is what the agent client expects.
+ */
+export async function* streamWhiteboardActions(
+  req: NextRequest,
+  prompt: AgentPrompt,
+  course: WhiteboardCourse,
+  signal: AbortSignal,
+): AsyncGenerator<Streaming<AgentAction>> {
+  const { model, thinkingConfig } = await resolveModelFromRequest(req, {}, 'chat-adapter');
+
+  const messages: ModelMessage[] = [
+    { role: 'system', content: `${buildSystemPrompt(prompt)}\n\n${courseSection(course)}` },
+    ...buildMessages(prompt),
+  ];
+
+  const { textStream } = streamLLM(
+    { model, messages, maxOutputTokens: 8192, abortSignal: signal },
+    'whiteboard-agent',
+    thinkingConfig,
+  );
+
+  let buffer = '';
+  let cursor = 0;
+  let pending: AgentAction | null = null;
+  let startTime = Date.now();
+
+  for await (const text of textStream) {
+    buffer += text;
+    const partial = closeAndParseJson(stripCodeFence(buffer));
+    const actions = partial?.actions;
+    if (!Array.isArray(actions) || actions.length === 0) continue;
+
+    // The list grew past the cursor: the action before it is finished.
+    if (actions.length > cursor) {
+      const done = actions[cursor - 1] as AgentAction | undefined;
+      if (done) {
+        yield { ...done, complete: true, time: Date.now() - startTime };
+        pending = null;
+      }
+      cursor++;
+    }
+
+    const current = actions[cursor - 1] as AgentAction | undefined;
+    if (current) {
+      if (!pending) startTime = Date.now();
+      pending = current;
+      yield { ...current, complete: false, time: Date.now() - startTime };
+    }
+  }
+
+  if (pending) yield { ...pending, complete: true, time: Date.now() - startTime };
+
+  // Text that never parsed into actions is a reply in the wrong format. Fail it
+  // rather than return nothing, which the agent would take as a reason to retry.
+  if (cursor === 0 && buffer.trim()) {
+    throw new Error('The whiteboard model replied in a format the board cannot read.');
+  }
+}

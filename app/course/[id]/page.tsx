@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Layers,
   ListChecks,
+  PenTool,
   Presentation,
   type LucideIcon,
 } from 'lucide-react';
@@ -22,7 +23,7 @@ import { useI18n } from '@/lib/hooks/use-i18n';
 import { cn } from '@/lib/utils';
 
 interface ModeCard {
-  key: 'course' | 'slides' | 'flashcards' | 'quiz';
+  key: 'course' | 'slides' | 'flashcards' | 'quiz' | 'whiteboard';
   href: string;
   icon: LucideIcon;
   accent: string;
@@ -31,7 +32,7 @@ interface ModeCard {
 /**
  * The course hub: opening a course lands here, and the learner picks how to
  * study it — the full narrated classroom, the slides on their own,
- * flashcards, or a quiz.
+ * flashcards, a quiz, or a whiteboard with an AI tutor.
  */
 export default function CourseHubPage() {
   const { id } = useParams<{ id: string }>();
@@ -64,6 +65,12 @@ export default function CourseHubPage() {
       icon: ListChecks,
       accent: 'from-emerald-500 to-teal-500',
     },
+    {
+      key: 'whiteboard',
+      href: `${base}/whiteboard`,
+      icon: PenTool,
+      accent: 'from-sky-500 to-cyan-500',
+    },
   ];
 
   if (overview.status !== 'ready') {
@@ -95,6 +102,8 @@ export default function CourseHubPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.06, duration: 0.3, ease: 'easeOut' }}
+              // An odd card out takes the full last row.
+              className={cn(modes.length % 2 === 1 && i === modes.length - 1 && 'sm:col-span-2')}
             >
               <Link
                 href={mode.href}

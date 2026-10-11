@@ -2427,6 +2427,10 @@
       "quiz": {
         "title": "Quiz",
         "description": "Multiple-choice questions with instant feedback."
+      },
+      "whiteboard": {
+        "title": "Whiteboard",
+        "description": "Sketch and explore ideas with an AI tutor that draws on the board with you."
       }
     },
     "cardOf": "Card {{n}} of {{total}}",
@@ -2450,7 +2454,9 @@
     "noSlides": "This course has no slides.",
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
-    "slidesKeyboardHint": "Arrow keys or click the slide to move, Home and End to jump"
+    "slidesKeyboardHint": "Arrow keys or click the slide to move, Home and End to jump",
+    "loadingWhiteboard": "Loading the whiteboard…",
+    "whiteboardHint": "Your board and chat are saved in this browser. Ask the AI to explain a topic from this course and it will draw it out."
   },
   "sceneVideo": {
     "show": "Show this scene as",

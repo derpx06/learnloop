@@ -35,18 +35,20 @@ export const MathText = memo(function MathText({
   );
 });
 
-/** Page frame shared by the course hub, flashcards and quiz. */
+/** Page frame shared by the course hub and its study modes. `wide` gives the whiteboard room. */
 export function StudyShell({
   backHref,
   backLabel,
   title,
   subtitle,
+  wide = false,
   children,
 }: {
   backHref: string;
   backLabel: string;
   title?: string;
   subtitle?: ReactNode;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -55,7 +57,12 @@ export function StudyShell({
         <div className="absolute top-0 left-1/4 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
         <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-purple-500/10 blur-3xl" />
       </div>
-      <div className="relative mx-auto flex w-full max-w-4xl flex-col px-4 pt-6 pb-16 md:px-8 md:pt-10">
+      <div
+        className={cn(
+          'relative mx-auto flex w-full flex-col px-4 pt-6 pb-16 md:px-8 md:pt-10',
+          wide ? 'max-w-7xl' : 'max-w-4xl',
+        )}
+      >
         <Link
           href={backHref}
           className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/70 hover:text-foreground dark:hover:bg-slate-800/70"
