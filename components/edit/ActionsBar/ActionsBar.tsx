@@ -1158,6 +1158,38 @@ export function ActionsBar({ sceneId }: { sceneId: string }) {
     }
   }, [regenAll, sceneId, language, commit]);
 
+  // Same as regenerateAllAudio, across every scene of the course.
+  const regenerateCourseAudio = useCallback(async () => {
+    if (regenAll) return;
+    setRegenAll(true);
+    try {
+      for (const { id: sid } of useStageStore.getState().scenes) {
+        const scene = () => useStageStore.getState().scenes.find((s) => s.id === sid);
+        for (const queued of scene()?.actions ?? []) {
+          if (queued.type !== 'speech' || !queued.id || !queued.text?.trim()) continue;
+          try {
+            const id = await regenerateSpeechAudio(
+              scene()?.order ?? 0,
+              { id: queued.id, text: queued.text, audioId: queued.audioId },
+              language,
+            );
+            if (id) {
+              useStageStore
+                .getState()
+                .updateScene(sid, { actions: setAudioIdById(scene()?.actions ?? [], queued.id, id) });
+              await flushStageSave();
+            }
+          } catch {
+            /* skip a failed line, keep going */
+          }
+        }
+      }
+    } finally {
+      setRegenAll(false);
+      setTtsRefresh((n) => n + 1);
+    }
+  }, [regenAll, language]);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const panViewport = (dir: -1 | 1) =>
     scrollRef.current?.scrollBy({ left: dir * 280, behavior: 'smooth' });
@@ -1250,6 +1282,19 @@ export function ActionsBar({ sceneId }: { sceneId: string }) {
         >
           <RefreshCw className={cn('size-3', regenAll && 'animate-spin')} />
           {t('edit.timeline.voiceAll')}
+        </button>
+      )}
+
+      {!lineMode && ttsActive && mayGenerate && (
+        <button
+          type="button"
+          onClick={regenerateCourseAudio}
+          disabled={regenAll}
+          title="Regenerate voiceover for the whole course"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground disabled:opacity-50"
+        >
+          <RefreshCw className={cn('size-3', regenAll && 'animate-spin')} />
+          Voice whole course
         </button>
       )}
 
