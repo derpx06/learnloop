@@ -1,0 +1,46 @@
+{
+	"manifest_version": 3,
+	"name": "Pixel Tutor: Circle to Learn",
+	"version": "0.1.0",
+	"minimum_chrome_version": "102",
+	"description": "Circle anything on a webpage, speak, and your pixel tutor builds a real computed visualization - with your own API key, no backend.",
+	"icons": {
+		"16": "icons/mascot.png",
+		"48": "icons/mascot.png",
+		"128": "icons/mascot.png"
+	},
+	"action": {
+		"default_title": "Circle to learn (Ctrl+Shift+U)",
+		"default_icon": {
+			"16": "icons/mascot.png",
+			"48": "icons/mascot.png",
+			"128": "icons/mascot.png"
+		}
+	},
+	"permissions": ["activeTab", "scripting", "storage"],
+	"background": {
+		"service_worker": "background.js"
+	},
+	"commands": {
+		"toggle-overlay": {
+			"suggested_key": {
+				"default": "Ctrl+Shift+U",
+				"mac": "Command+Shift+U"
+			},
+			"description": "Toggle the circle-select overlay"
+		}
+	},
+	"options_page": "options.html",
+	"sandbox": {
+		"pages": ["render.html"]
+	},
+	"content_security_policy": {
+		"sandbox": "sandbox allow-scripts allow-forms allow-popups allow-modals; default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; child-src 'self'"
+	},
+	"web_accessible_resources": [
+		{
+			"resources": ["render.html", "render.js", "vendor/*", "mascot/*"],
+			"matches": ["<all_urls>"]
+		}
+	]
+}
