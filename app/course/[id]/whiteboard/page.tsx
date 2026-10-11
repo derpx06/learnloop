@@ -15,7 +15,7 @@ import {
 import { useI18n } from '@/lib/hooks/use-i18n';
 
 // tldraw needs the browser: no server render.
-const WhiteboardAgent = dynamic(() => import('@/lib/tldraw-agent/client/App'), {
+const Sketchpad = dynamic(() => import('@/components/whiteboard/sketchpad'), {
   ssr: false,
   loading: () => <WhiteboardLoading />,
 });
@@ -92,10 +92,7 @@ export default function WhiteboardPage() {
         </button>
       </header>
       <div className="min-h-0 flex-1">
-        <WhiteboardAgent
-          streamUrl={`/api/stages/${encodeURIComponent(id)}/whiteboard`}
-          storageKey={`learnloop-whiteboard:${id}`}
-        />
+        <Sketchpad stageId={id} />
       </div>
     </div>
   );

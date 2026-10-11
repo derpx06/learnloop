@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
 	defaultAddFontsFromNode,
 	defaultBindingUtils,
@@ -12,6 +12,7 @@ import {
 	TldrawUiContextProvider,
 	TLShape,
 } from 'tldraw'
+import { agentConfig } from '../../config'
 
 export function TldrawViewer({
 	shapes,
@@ -21,6 +22,8 @@ export function TldrawViewer({
 	components?: TLComponents
 }) {
 	const [editor, setEditor] = useState<Editor | null>(null)
+	// LearnLoop: the host's custom shapes (the professor's drawings) appear in previews too.
+	const shapeUtils = useMemo(() => [...defaultShapeUtils, ...agentConfig.shapeUtils], [])
 	const [isVisible, setIsVisible] = useState(false)
 	const containerRef = useRef<HTMLDivElement>(null)
 
@@ -68,7 +71,7 @@ export function TldrawViewer({
 					autoFocus={false}
 					components={components ?? {}}
 					onMount={setEditor}
-					shapeUtils={defaultShapeUtils}
+					shapeUtils={shapeUtils}
 					bindingUtils={defaultBindingUtils}
 					tools={tools}
 					options={defaultOptions}

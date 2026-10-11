@@ -1,25 +1,28 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'motion/react';
-import { Eraser, History, Minimize2, PencilLine, RotateCcw } from 'lucide-react';
+import { Loader2, Minimize2, PencilLine } from 'lucide-react';
 import type { PPTElement } from '@openmaic/dsl';
 import type { WhiteboardElementReference } from '@/lib/types/chat';
-import { ElementPickOverlay } from '@/components/canvas/slide-element-pick-overlay';
-import {
-  getDisplayedWhiteboard,
-  isWhiteboardReferenceAvailable,
-} from '@/lib/whiteboard/element-reference';
-import { WhiteboardCanvas } from './whiteboard-canvas';
-import type { WhiteboardCanvasHandle } from './whiteboard-canvas';
-import { WhiteboardHistory } from './whiteboard-history';
+import { getDisplayedWhiteboard } from '@/lib/whiteboard/element-reference';
 import { useStageStore } from '@/lib/store';
 import { useCanvasStore } from '@/lib/store/canvas';
-import { useWhiteboardHistoryStore } from '@/lib/store/whiteboard-history';
-import { createStageAPI } from '@/lib/api/stage-api';
-import { toast } from 'sonner';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { refreshWhiteboardRuntimeProjection } from '@/lib/whiteboard/runtime/browser-projection';
+
+// The course's AI sketchpad (tldraw + its agent). Browser only.
+const Sketchpad = dynamic(() => import('./sketchpad'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-full items-center justify-center">
+      <Loader2 className="size-6 animate-spin text-purple-500" />
+    </div>
+  ),
+});
+
+const NO_ELEMENTS: readonly PPTElement[] = [];
 
 interface WhiteboardProps {
   readonly isOpen: boolean;
@@ -31,38 +34,26 @@ interface WhiteboardProps {
 }
 
 /**
- * Whiteboard component
+ * The classroom whiteboard: the course's AI sketchpad (shared with
+ * /course/[id]/whiteboard), with what the professor draws during the lesson
+ * mirrored onto it.
  */
 export function Whiteboard({
   isOpen,
   onClose,
   elementPickActive,
-  whiteboardElementReference,
   onPickElement,
   onCancelElementPick,
 }: WhiteboardProps) {
   const { t } = useI18n();
   const stage = useStageStore.use.stage();
-  const isClearing = useCanvasStore.use.whiteboardClearing();
-  const clearingRef = useRef(false);
   const previousStageIdRef = useRef<string | undefined>(undefined);
   const wasOpenRef = useRef(isOpen);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [viewModified, setViewModified] = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<WhiteboardCanvasHandle>(null);
-  const snapshotCount = useWhiteboardHistoryStore((s) => s.snapshots.length);
   const runtimeProjection = useCanvasStore.use.runtimeWhiteboardProjection();
 
-  // Get element count for indicator
   const { source, whiteboard } = getDisplayedWhiteboard(stage, runtimeProjection);
   const runtimeAuthoritative = source === 'runtime_store';
-  const selectedElementId =
-    whiteboardElementReference &&
-    isWhiteboardReferenceAvailable(whiteboardElementReference, stage, runtimeProjection)
-      ? whiteboardElementReference.elementId
-      : undefined;
-  const elementCount = whiteboard?.elements?.length || 0;
+  const lessonElements = whiteboard?.elements ?? NO_ELEMENTS;
 
   useEffect(() => {
     const stageId = stage?.id;
@@ -79,40 +70,6 @@ export function Whiteboard({
       void refreshWhiteboardRuntimeProjection(stageId);
     }
   }, [isOpen, stage?.id]);
-
-  useEffect(() => {
-    if (runtimeAuthoritative) setHistoryOpen(false);
-  }, [runtimeAuthoritative]);
-
-  const stageAPI = createStageAPI(useStageStore);
-
-  const handleClear = async () => {
-    if (!whiteboard || elementCount === 0 || clearingRef.current) return;
-    clearingRef.current = true;
-
-    // Save snapshot before clearing
-    if (whiteboard.elements && whiteboard.elements.length > 0) {
-      useWhiteboardHistoryStore.getState().pushSnapshot(whiteboard.elements);
-    }
-
-    // Trigger cascade exit animation
-    useCanvasStore.getState().setWhiteboardClearing(true);
-
-    // Wait for cascade: base 380ms + 55ms per element, capped at 1400ms
-    const animMs = Math.min(380 + elementCount * 55, 1400);
-    await new Promise((resolve) => setTimeout(resolve, animMs));
-
-    // Actually remove elements
-    const result = stageAPI.whiteboard.delete(whiteboard.id);
-    useCanvasStore.getState().setWhiteboardClearing(false);
-    clearingRef.current = false;
-
-    if (result.success) {
-      toast.success(t('whiteboard.clearSuccess'));
-    } else {
-      toast.error(t('whiteboard.clearError') + result.error);
-    }
-  };
 
   return (
     <>
@@ -151,104 +108,27 @@ export function Whiteboard({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <AnimatePresence>
-                  {viewModified && (
-                    <motion.button
-                      type="button"
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.8 }}
-                      transition={{ duration: 0.15 }}
-                      onClick={() => canvasRef.current?.resetView()}
-                      whileTap={{ scale: 0.9 }}
-                      className="p-2 text-gray-400 dark:text-gray-500 hover:text-purple-500 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors"
-                      title={t('whiteboard.resetView')}
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </motion.button>
-                  )}
-                </AnimatePresence>
-                {!runtimeAuthoritative && (
-                  <>
-                    <motion.button
-                      type="button"
-                      onClick={handleClear}
-                      disabled={isClearing || elementCount === 0}
-                      whileTap={{ scale: 0.9 }}
-                      className="p-2 text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors disabled:opacity-40 disabled:pointer-events-none"
-                      title={t('whiteboard.clear')}
-                    >
-                      <motion.div
-                        animate={isClearing ? { rotate: [0, -15, 15, -10, 10, 0] } : { rotate: 0 }}
-                        transition={
-                          isClearing ? { duration: 0.5, ease: 'easeInOut' } : { duration: 0.2 }
-                        }
-                      >
-                        <Eraser className="w-4 h-4" />
-                      </motion.div>
-                    </motion.button>
-                    <div className="relative">
-                      <motion.button
-                        type="button"
-                        onClick={() => setHistoryOpen(!historyOpen)}
-                        whileTap={{ scale: 0.9 }}
-                        className="relative p-2 text-gray-400 dark:text-gray-500 hover:text-purple-500 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-lg transition-colors"
-                        title={t('whiteboard.history')}
-                      >
-                        <History className="w-4 h-4" />
-                        {snapshotCount > 0 && (
-                          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-purple-500 text-white text-[10px] font-bold flex items-center justify-center">
-                            {snapshotCount}
-                          </span>
-                        )}
-                      </motion.button>
-                      <WhiteboardHistory
-                        isOpen={historyOpen}
-                        onClose={() => setHistoryOpen(false)}
-                      />
-                    </div>
-                  </>
-                )}
-                <div className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1" />
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="p-2 text-gray-400 dark:text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                  title={t('whiteboard.minimize')}
-                >
-                  <Minimize2 className="w-5 h-5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 text-gray-400 dark:text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                title={t('whiteboard.minimize')}
+              >
+                <Minimize2 className="w-5 h-5" />
+              </button>
             </div>
 
             {/* Whiteboard Content Area */}
-            <div
-              ref={contentRef}
-              className="flex-1 relative bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#374151_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden"
-            >
-              <WhiteboardCanvas
-                ref={canvasRef}
-                whiteboard={whiteboard}
-                onViewModifiedChange={setViewModified}
-              />
-              {(elementPickActive || selectedElementId) &&
-                !runtimeAuthoritative &&
-                !isClearing &&
-                whiteboard &&
-                onPickElement &&
-                onCancelElementPick && (
-                  <ElementPickOverlay
-                    key={elementPickActive ? 'picking' : 'selected'}
-                    elements={whiteboard.elements}
-                    picking={Boolean(elementPickActive)}
-                    selectedElementId={selectedElementId}
-                    scopeRef={contentRef}
-                    onPick={onPickElement}
-                    onCancel={onCancelElementPick}
-                    testId="whiteboard-element-pick-overlay"
-                  />
-                )}
+            <div className="flex-1 relative overflow-hidden bg-white dark:bg-gray-900">
+              {stage?.id && (
+                <Sketchpad
+                  stageId={stage.id}
+                  lessonElements={lessonElements}
+                  pickActive={Boolean(elementPickActive) && !runtimeAuthoritative}
+                  onPick={onPickElement}
+                  onCancelPick={onCancelElementPick}
+                />
+              )}
             </div>
           </motion.div>
         )}
