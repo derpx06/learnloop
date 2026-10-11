@@ -4,7 +4,8 @@ usage: python gen.py --classroom stage-XXXX [--seconds 60] [--scenes 7]
 Gemini (Vertex, ADC) writes a layout-rich script from the classroom's content, the voice (ElevenLabs if
 TTS_ELEVENLABS_API_KEY is set in ../.env.local, else Google Cloud TTS) speaks it with per-word timings,
 ffmpeg/numpy measure loudness for lip-sync, and everything lands in lecture.json for Remotion."""
-import argparse, json, time, http.client, base64, subprocess as sp, os, re, html, urllib.request
+import argparse, json, time, http.client, base64, subprocess as sp, os, re, html, urllib.request, shutil
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from google import genai
 from director import Director
@@ -31,7 +32,7 @@ def env(name):
 P = env("GOOGLE_CLOUD_PROJECT") or "project-a8a3562f-1df6-48a5-b5b"
 c = genai.Client(vertexai=True, project=P, location="us-central1")
 EL_KEY = env("TTS_ELEVENLABS_API_KEY")
-EL_VOICE = env("VIDEO_VOICE_ID") or "JBFqnCBsd6RMkjVDRZzb"   # George: warm male British storyteller (also in the app's voice list)
+EL_VOICE = env("VIDEO_VOICE_ID") or "bIHbv24MWmeRgasZH58o"   # Will: young, warm, friendly male; fits the cheerful pixel tutor (picked over George/Liam/Chris/Eric)
 
 
 def classroom_source(stage_id, scene_id=None):
@@ -79,12 +80,12 @@ def post(url, body, headers):
         try: return json.load(urllib.request.urlopen(req, timeout=90))
         except (OSError, http.client.HTTPException):
             if k == 3: raise
-            time.sleep(2)
+            time.sleep(2 * (k + 1))                    # backs off further when parallel requests hit a rate limit
 
 
 def tts_eleven(text, rate, prev="", nxt=""):
     body = {"text": text, "model_id": "eleven_multilingual_v2",   # highest-quality ElevenLabs model that returns word timings
-            "voice_settings": {"speed": max(0.7, min(1.2, rate)), "stability": 0.45, "similarity_boost": 0.8, "style": 0.25, "use_speaker_boost": True}}
+            "voice_settings": {"speed": max(0.7, min(1.2, rate)), "stability": 0.55, "similarity_boost": 0.75, "style": 0.15, "use_speaker_boost": True}}
     if prev: body["previous_text"] = prev[-300:]          # context so prosody flows between scenes
     if nxt: body["next_text"] = nxt[:300]
     r = post(f"https://api.elevenlabs.io/v1/text-to-speech/{EL_VOICE}/with-timestamps?output_format=mp3_44100_128",
@@ -125,7 +126,8 @@ RUN = time.strftime("%Y%m%d-%H%M%S")
 
 def build(scenes, rate):
     os.makedirs(os.path.join(HERE, "public/audio", RUN), exist_ok=True)
-    for i, s in enumerate(scenes):
+    def one(i):                                           # scenes are voiced in parallel; prosody context is text, so order does not matter
+        s = scenes[i]
         mp3 = os.path.join(HERE, f"public/audio/{RUN}/s{i}.mp3")
         audio, s["words"] = tts(s["narration"], rate, scenes[i - 1]["narration"] if i else "", scenes[i + 1]["narration"] if i + 1 < len(scenes) else "")
         raw = mp3 + ".raw.mp3"; open(raw, "wb").write(audio)
@@ -137,6 +139,8 @@ def build(scenes, rate):
         e = [float(np.sqrt(np.mean(pcm[j:j + n] ** 2))) for j in range(0, len(pcm), n)]
         m = max(e) or 1
         s["env"] = [round(x / m, 2) for x in e]; s["audioFrames"] = len(e); s["audio"] = f"audio/{RUN}/s{i}.mp3"
+    # ponytail: 3 parallel voice requests fits ElevenLabs' smaller plans; raise VIDEO_TTS_JOBS on a bigger plan
+    with ThreadPoolExecutor(int(os.environ.get("VIDEO_TTS_JOBS", 3))) as ex: list(ex.map(one, range(len(scenes))))
     return sum(s["audioFrames"] + START + PAD for s in scenes) - (len(scenes) - 1) * TR
 
 
@@ -144,6 +148,8 @@ def save(scenes, meta_extra, report=None):
     out = os.path.join(HERE, "lecture.json")
     json.dump({"meta": {"fps": FPS, "start": START, "pad": PAD, "tr": TR, **meta_extra}, "director": report or {}, "scenes": scenes}, open(out + ".tmp", "w"))
     os.replace(out + ".tmp", out)                         # atomic: the renderer never sees a half-written file
+    for d in os.listdir(os.path.join(HERE, "public/audio")):   # old runs: Remotion copies all of public/ into every render
+        if d != RUN: shutil.rmtree(os.path.join(HERE, "public/audio", d), ignore_errors=True)
 
 
 if A.revoice:
@@ -161,8 +167,8 @@ scenes = D.direct(plan)                                  # one pass; length is f
 rate = 1.0
 total = build(scenes, rate)
 print(f"draft length: {total / FPS:.1f}s (target {SECONDS:.0f}s)")
-if abs(total / FPS - SECONDS) > 1.0:                     # re-speak at a different rate (ElevenLabs allows 0.7-1.2)
-    rate = max(0.8, min(1.2, (total / FPS) / SECONDS))
+if abs(total / FPS - SECONDS) > SECONDS * 0.12:          # re-speak only when clearly off: the natural pace sounds best
+    rate = max(0.9, min(1.15, (total / FPS) / SECONDS))
     total = build(scenes, rate)
     print(f"speaking rate {rate:.2f} -> {total / FPS:.1f}s")
 save(scenes, {"topic": TOPIC, "rate": rate}, D.report)
