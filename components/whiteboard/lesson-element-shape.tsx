@@ -203,6 +203,14 @@ export const lessonShapeUtils = [LessonElementShapeUtil];
 
 const lessonShapeId = (elementId: string) => createShapeId(`lesson-${elementId}`);
 
+/**
+ * The element as tldraw may store it: plain JSON. Lesson elements can carry
+ * `undefined` fields (a table cell's unset style) that tldraw's record
+ * validation rejects, crashing the board.
+ */
+const toJson = (element: PPTElement): JsonObject =>
+  JSON.parse(JSON.stringify(element)) as JsonObject;
+
 function lessonShapes(editor: ReturnType<typeof useEditor>): LessonElementShape[] {
   return editor
     .getCurrentPageShapes()
@@ -249,7 +257,8 @@ export function LessonBoardSync({
         let below: IndexKey | undefined;
         for (const [id, element] of wanted) {
           const box = lessonElementBounds(element);
-          const props = { w: box.w, h: box.h, element: element as unknown as JsonObject };
+          const json = toJson(element);
+          const props = { w: box.w, h: box.h, element: json };
           const existing = editor.getShape<LessonElementShape>(id);
           if (!existing) {
             const index = getIndexBetween(below, ceiling);
@@ -266,7 +275,7 @@ export function LessonBoardSync({
             added.push(id);
             below = index;
           } else {
-            if (JSON.stringify(existing.props.element) !== JSON.stringify(element)) {
+            if (JSON.stringify(existing.props.element) !== JSON.stringify(json)) {
               editor.updateShape<LessonElementShape>({
                 id,
                 type: LESSON_ELEMENT,

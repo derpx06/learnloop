@@ -83,12 +83,17 @@ export interface WbDrawTextAction extends ActionBase {
 export interface WbDrawShapeAction extends ActionBase {
   type: 'wb_draw_shape';
   elementId?: string; // Custom element ID for later reference (e.g. wb_delete)
-  shape: 'rectangle' | 'circle' | 'triangle';
+  /** `right_triangle` has its right angle at the bottom-left corner. */
+  shape: 'rectangle' | 'circle' | 'triangle' | 'right_triangle' | 'diamond';
   x: number;
   y: number;
   width: number;
   height: number;
   fillColor?: string; // default '#5b9bd5'
+  /** Text centered inside the shape (a node's label, a flowchart step). */
+  text?: string;
+  textColor?: string; // default '#1f2937'
+  fontSize?: number; // default 18
 }
 
 /** Draw chart on whiteboard (wait for render) */

@@ -4,8 +4,10 @@ import type { StatelessChatRequest } from '@/lib/types/chat';
 
 const DEFAULT_PI_MAX_AGENT_TURNS = 6;
 const MAX_PI_MAX_AGENT_TURNS = 6;
-const DEFAULT_PI_MAX_ACTIONS_PER_AGENT = 8;
-const MAX_PI_MAX_ACTIONS_PER_AGENT = 8;
+// A worked whiteboard answer (a diagram with labelled nodes and edges, a
+// multi-step solution) takes 10-30 draws.
+const DEFAULT_PI_MAX_ACTIONS_PER_AGENT = 40;
+const MAX_PI_MAX_ACTIONS_PER_AGENT = 40;
 
 export function resolveAgentConfigs(body: StatelessChatRequest): AgentConfig[] {
   const overrides = new Map<string, AgentConfig>();

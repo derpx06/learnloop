@@ -56,21 +56,24 @@ Place plain text. Use for notes, steps, labels — **not** for math formulas (us
 
 #### wb_draw_shape
 
-Place a geometric shape. Use for annotations, groupings, or simple diagrams.
+Place a shape: a diagram node, a box, a decision, a geometric figure. Put its label in `text`, which is centered inside it.
 
 ```json
-{"type":"action","name":"wb_draw_shape","params":{"shape":"rectangle","x":60,"y":200,"width":200,"height":100,"fillColor":"#5b9bd5"}}
+{"type":"action","name":"wb_draw_shape","params":{"shape":"rectangle","x":60,"y":200,"width":200,"height":100,"fillColor":"#dbeafe","text":"Evaporation"}}
 ```
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `shape` | `"rectangle"` \| `"circle"` \| `"triangle"` | yes | Primitive shape. |
+| `shape` | `"rectangle"` \| `"circle"` \| `"triangle"` \| `"right_triangle"` \| `"diamond"` | yes | `triangle` is isosceles (apex top-center); `right_triangle` has its right angle at the bottom-left; `diamond` is a decision box. |
 | `x`, `y` | number | yes | Top-left of the shape's bounding box. |
 | `width`, `height` | number | yes | Bounding box size. |
-| `fillColor` | string | no (default `#5b9bd5`) | Hex fill color. |
+| `fillColor` | string | no (default `#5b9bd5`) | Hex fill color. Use light fills when the shape holds text. |
+| `text` | string | no | Label centered inside the shape. |
+| `textColor` | string | no (default `#1f2937`) | Label color. |
+| `fontSize` | number | no (default 18) | Label size in px. |
 | `elementId` | string | no | Stable ID. |
 
-**Common mistake**: drawing a "parabola" as `wb_draw_shape` with `shape:"triangle"` or as a sequence of `wb_draw_line` segments. Neither renders a curve — there is no function-plot primitive. Prefer explaining algebraically or with a table of key points until this gap is closed.
+**Common mistake**: drawing a curve (a parabola, a sine wave) as `wb_draw_shape` or as many `wb_draw_line` segments. Plot it with `wb_draw_chart`, `chartType:"line"`, using about 9-15 sampled x values as `labels` and the matching y values as one `series`.
 
 #### wb_draw_line
 
@@ -235,7 +238,7 @@ Characters at risk (first character of the LaTeX command collides with a JSON es
 | LaTeX source | ❌ Wrong in JSON | ✅ Right in JSON |
 |---|---|---|
 | `\frac{a}{b}` | `"\frac{a}{b}"` | `"\\frac{a}{b}"` |
-| `\text{合规}` | `"\text{合规}"` | `"\\text{合规}"` |
+| `\text{área}` | `"\text{área}"` | `"\\text{área}"` |
 | `\theta` | `"\theta"` | `"\\theta"` |
 | `\times` | `"\times"` | `"\\times"` |
 | `\rightarrow` | `"\rightarrow"` | `"\\rightarrow"` |

@@ -1,4 +1,5 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core';
+import { createLogger } from '@/lib/logger';
 import { Type, type Static } from 'typebox';
 import type { LanguageModel } from 'ai';
 import { nanoid } from 'nanoid';
@@ -76,7 +77,9 @@ type ActionWarning = {
   message: string;
 };
 
-const SHAPE_TYPES = new Set(['rectangle', 'circle', 'triangle']);
+const log = createLogger('PiCallAgent');
+
+const SHAPE_TYPES = new Set(['rectangle', 'circle', 'triangle', 'right_triangle', 'diamond']);
 const CHART_TYPES = new Set(['bar', 'column', 'line', 'pie', 'ring', 'area', 'radar', 'scatter']);
 const LINE_STYLES = new Set(['solid', 'dashed']);
 const CODE_EDIT_OPERATIONS = new Set([
@@ -296,9 +299,12 @@ function validateActionParams(action: ParsedAction): string | null {
     return (
       (typeof params.shape === 'string' && SHAPE_TYPES.has(params.shape)
         ? null
-        : 'wb_draw_shape requires params.shape rectangle|circle|triangle') ??
+        : 'wb_draw_shape requires params.shape rectangle|circle|triangle|right_triangle|diamond') ??
       validateRequiredPosition(params, 'wb_draw_shape', ['x', 'y', 'width', 'height']) ??
       optionalString(params, 'fillColor', 'wb_draw_shape') ??
+      optionalString(params, 'text', 'wb_draw_shape') ??
+      optionalString(params, 'textColor', 'wb_draw_shape') ??
+      optionalNumber(params, 'fontSize', 'wb_draw_shape') ??
       validateOptionalElementId(params, 'wb_draw_shape')
     );
   }
@@ -919,10 +925,18 @@ export function buildCallAgentTool(opts: {
       let childErrored = false;
       try {
         await child.prompt(
-          buildChildTurnPrompt(params.instruction, agent.role, {
-            scene: sceneEvidence?.content,
-            element: elementReferenceEvidence?.content,
-          }),
+          buildChildTurnPrompt(
+            params.instruction,
+            agent.role,
+            {
+              scene: sceneEvidence?.content,
+              element: elementReferenceEvidence?.content,
+            },
+            {
+              canDraw:
+                childToolsByName.has('wb_draw_shape') || childToolsByName.has('wb_draw_text'),
+            },
+          ),
         );
         await child.waitForIdle();
       } catch (error) {
@@ -931,6 +945,7 @@ export function buildCallAgentTool(opts: {
         // instead of throwing out of execute and skipping the counter.
         if (opts.abortSignal.aborted || signal?.aborted) throw error;
         childErrored = true;
+        log.warn(`Classroom agent ${agent.id} turn failed; counted as empty`, error);
       } finally {
         unsubscribe();
         opts.abortSignal.removeEventListener('abort', abortFromRequest);
@@ -974,6 +989,12 @@ export function buildCallAgentTool(opts: {
         await opts.send({ type: 'text_delta', data: { content: finalText, messageId } });
       }
       const isEmptyTurn = childErrored || (!hasVisibleText && actionCount === 0);
+      if (isEmptyTurn && !childErrored) {
+        const raw = extractLastAssistantText(child.state.messages);
+        log.warn(
+          `Classroom agent ${agent.id} produced no speech or actions (raw output ${raw.length} chars): ${raw.slice(0, 300)}`,
+        );
+      }
       consecutiveEmptyTurns = isEmptyTurn ? consecutiveEmptyTurns + 1 : 0;
       await opts.send({ type: 'agent_end', data: { messageId, agentId: agent.id } });
       opts.onAgentDone({

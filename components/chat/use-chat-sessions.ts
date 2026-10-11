@@ -2,6 +2,7 @@
 
 import { sampleInteractiveState } from '@/lib/interactive/chat-observation';
 
+import { describeLearnerSketch } from '@/components/whiteboard/learner-sketch';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import {
   nextChatUpdatedAt,
@@ -187,6 +188,7 @@ async function buildFreshAgentLoopStoreState(): Promise<AgentLoopStoreState> {
     whiteboardOpen: useCanvasStore.getState().whiteboardOpen,
     whiteboardManualVisibilityRevision:
       useCanvasStore.getState().whiteboardManualVisibilityRevision,
+    learnerSketch: describeLearnerSketch(),
     quizResults: didActiveSceneRemainUnchanged(
       stateBeforeQuizRead.scenes,
       stateBeforeQuizRead.currentSceneId,

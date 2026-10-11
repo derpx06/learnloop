@@ -27,6 +27,8 @@ export interface AgentLoopStoreState {
   mode: string;
   whiteboardOpen: boolean;
   whiteboardManualVisibilityRevision?: number;
+  /** What the learner drew on the whiteboard themselves, described in text. */
+  learnerSketch?: string;
   /**
    * Post-submit quiz state for the current scene. Hydrated from RuntimeStore
    * client-side; absent when the active scene is not a graded quiz or the

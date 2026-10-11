@@ -36,7 +36,7 @@ import type {
   WidgetAnnotationAction,
   WidgetRevealAction,
 } from '@/lib/types/action';
-import type { CodeLine, PPTVideoElement } from '@openmaic/dsl';
+import type { CodeLine, PPTElement, PPTVideoElement } from '@openmaic/dsl';
 import {
   resolveVideoMediaForElement,
   type VideoMediaTaskResolution,
@@ -56,6 +56,7 @@ import {
 import katex from 'katex';
 import { safeKatexOptions } from '@openmaic/dsl';
 import { createLogger } from '@/lib/logger';
+import { placeClearOfOverlap } from '@/lib/whiteboard/avoid-overlap';
 
 const log = createLogger('ActionEngine');
 
@@ -65,7 +66,12 @@ const SHAPE_PATHS: Record<string, string> = {
   rectangle: 'M 0 0 L 1000 0 L 1000 1000 L 0 1000 Z',
   circle: 'M 500 0 A 500 500 0 1 1 499 0 Z',
   triangle: 'M 500 0 L 1000 1000 L 0 1000 Z',
+  right_triangle: 'M 0 0 L 0 1000 L 1000 1000 Z',
+  diamond: 'M 500 0 L 1000 500 L 500 1000 L 0 500 Z',
 };
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // ==================== Helpers ====================
 
@@ -447,6 +453,19 @@ export class ActionEngine {
     }
   }
 
+  /**
+   * Add a text-like element (text, formula, table, code, chart), moved clear
+   * of any text-like element it would cover (see placeClearOfOverlap).
+   */
+  private addClearOfOverlap(element: PPTElement, whiteboardId: string) {
+    const wb = this.stageAPI.whiteboard.get();
+    const existing = wb.success && wb.data ? wb.data.elements : [];
+    return this.stageAPI.whiteboard.addElement(
+      placeClearOfOverlap(element, existing, wb.data?.viewportSize ?? 1000),
+      whiteboardId,
+    );
+  }
+
   private async executeWbOpen(options: ActionExecutionOptions = {}): Promise<void> {
     // Ensure a whiteboard exists
     this.stageAPI.whiteboard.get();
@@ -483,7 +502,7 @@ export class ActionEngine {
       htmlContent = `<p style="font-size: ${fontSize}px;">${htmlContent}</p>`;
     }
 
-    this.stageAPI.whiteboard.addElement(
+    this.addClearOfOverlap(
       {
         id: action.elementId || '',
         type: 'text',
@@ -513,19 +532,45 @@ export class ActionEngine {
     const wb = this.stageAPI.whiteboard.get();
     if (!wb.success || !wb.data) return;
 
-    this.stageAPI.whiteboard.addElement(
+    // A label that doesn't fit its shape wraps mid-word ("Roo/t"): widen the
+    // shape around its center (keeping circles round) so edges still meet it.
+    let { x, y, width, height } = action;
+    if (action.text) {
+      const needed = action.text.length * (action.fontSize ?? 18) * 0.6 + 24;
+      if (width < needed) {
+        const grow = needed - width;
+        x -= grow / 2;
+        width = needed;
+        if (action.shape === 'circle') {
+          y -= grow / 2;
+          height += grow;
+        }
+      }
+    }
+
+    this.addClearOfOverlap(
       {
         id: action.elementId || '',
         type: 'shape',
         viewBox: [1000, 1000] as [number, number],
         path: SHAPE_PATHS[action.shape] ?? SHAPE_PATHS.rectangle,
-        left: action.x,
-        top: action.y,
-        width: action.width,
-        height: action.height,
+        left: x,
+        top: y,
+        width,
+        height,
         rotate: 0,
         fill: action.fillColor ?? '#5b9bd5',
         fixedRatio: false,
+        ...(action.text
+          ? {
+              text: {
+                content: `<p style="text-align: center; font-size: ${action.fontSize ?? 18}px;">${escapeHtml(action.text)}</p>`,
+                defaultFontName: 'Microsoft YaHei',
+                defaultColor: action.textColor ?? '#1f2937',
+                align: 'middle',
+              },
+            }
+          : {}),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any,
       wb.data.id,
@@ -544,7 +589,7 @@ export class ActionEngine {
     const wb = this.stageAPI.whiteboard.get();
     if (!wb.success || !wb.data) return;
 
-    this.stageAPI.whiteboard.addElement(
+    this.addClearOfOverlap(
       {
         id: action.elementId || '',
         type: 'chart',
@@ -581,7 +626,7 @@ export class ActionEngine {
         }),
       );
 
-      this.stageAPI.whiteboard.addElement(
+      this.addClearOfOverlap(
         {
           id: action.elementId || '',
           type: 'latex',
@@ -631,7 +676,7 @@ export class ActionEngine {
       })),
     );
 
-    this.stageAPI.whiteboard.addElement(
+    this.addClearOfOverlap(
       {
         id: action.elementId || '',
         type: 'table',
@@ -718,7 +763,7 @@ export class ActionEngine {
       });
     }
 
-    this.stageAPI.whiteboard.addElement(
+    this.addClearOfOverlap(
       {
         id: action.elementId || '',
         type: 'code',

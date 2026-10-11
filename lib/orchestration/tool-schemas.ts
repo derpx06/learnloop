@@ -37,7 +37,7 @@ export function getActionDescriptions(allowedActions: string[]): string {
     wb_draw_text:
       'Add text to the whiteboard. Use for writing steps or key points. Use wb_draw_latex for mathematical equations and scientific notation. Parameters: { content: string, x: number, y: number, width?: number, height?: number, fontSize?: number, color?: string, elementId?: string }',
     wb_draw_shape:
-      'Add a shape to the whiteboard. Use for diagrams and visual explanations. Parameters: { shape: "rectangle"|"circle"|"triangle", x: number, y: number, width: number, height: number, fillColor?: string, elementId?: string }',
+      'Add a shape to the whiteboard. Use for diagrams and visual explanations. "triangle" is isosceles (apex top-center); "right_triangle" has its right angle at the bottom-left corner (vertices (x,y), (x,y+height), (x+width,y+height)); "diamond" is a decision box. Put a node\'s or box\'s label in `text`: it is centered inside the shape, so do not add a separate wb_draw_text for it. Parameters: { shape: "rectangle"|"circle"|"triangle"|"right_triangle"|"diamond", x: number, y: number, width: number, height: number, fillColor?: string, text?: string, textColor?: string, fontSize?: number, elementId?: string }',
     wb_draw_chart:
       'Add a chart to the whiteboard. Use for data visualization (bar charts, line graphs, pie charts, etc.). Parameters: { chartType: "bar"|"column"|"line"|"pie"|"ring"|"area"|"radar"|"scatter", x: number, y: number, width: number, height: number, data: { labels: string[], legends: string[], series: number[][] }, themeColors?: string[], elementId?: string }',
     wb_draw_latex:

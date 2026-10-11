@@ -50,6 +50,11 @@ interface ParserState {
   lastPartialTextLength: number;
   /** Whether parsing is complete (closing `]` found) */
   isDone: boolean;
+  /**
+   * The model left out the array's opening `[` and wrote bare comma-separated
+   * items (`{...},{...}`); the parser supplied the `[` and closes it at the end.
+   */
+  openedImplicitly?: boolean;
 }
 
 /**
@@ -77,6 +82,21 @@ export interface ParseResult {
 }
 
 /**
+ * The action an item names in a shorthand form: `{"type":"wb_clear","params":{}}`
+ * (the action name as its type) or `{"name":"wb_clear","params":{}}` (no type).
+ * Models slip into both; dropping them silently loses a whole drawing.
+ */
+function actionShorthandName(item: Record<string, unknown>): string | undefined {
+  const name =
+    typeof item.type === 'string' && item.type !== 'text' && item.type !== 'action'
+      ? item.type
+      : item.type === undefined && typeof item.name === 'string'
+        ? item.name
+        : undefined;
+  return name && /^[a-z][a-z0-9_]*$/.test(name) ? name : undefined;
+}
+
+/**
  * Emit a single parsed item into the result, returning updated segment indices.
  */
 function emitItem(
@@ -97,12 +117,15 @@ function emitItem(
       });
       return { textSegmentIndex: textSegmentIndex + 1, actionSegmentIndex };
     }
-  } else if (item.type === 'action') {
-    // Support both new format (name/params) and legacy format (tool_name/parameters)
+  } else if (item.type === 'action' || actionShorthandName(item)) {
+    // Support both new format (name/params) and legacy format (tool_name/parameters),
+    // and the shorthands models slip into (see actionShorthandName).
     const action: ParsedAction = {
       actionId:
         (item.action_id as string) || `action-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      actionName: (item.name || item.tool_name) as string,
+      actionName: (item.type === 'action'
+        ? item.name || item.tool_name
+        : actionShorthandName(item)) as string,
       params: (item.params || item.parameters || {}) as Record<string, unknown>,
     };
     result.actions.push(action);
@@ -112,6 +135,38 @@ function emitItem(
     return { textSegmentIndex, actionSegmentIndex: actionSegmentIndex + 1 };
   }
   return { textSegmentIndex, actionSegmentIndex };
+}
+
+/**
+ * Whether `buffer` (starting at the array's `[`) ends with that array's own
+ * closing `]`. A `]` that only closes an inner array (a table's rows, a line's
+ * `points`) is not the end: a stream chunk that happens to stop right after
+ * one must not finish the parse and drop the rest of the response.
+ */
+function closesTopLevelArray(buffer: string): boolean {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let closedAt = -1;
+  for (let i = 0; i < buffer.length; i++) {
+    const ch = buffer[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') {
+      depth--;
+      if (depth === 0) {
+        closedAt = i;
+        break;
+      }
+    }
+  }
+  return closedAt > 0 && buffer[closedAt] === ']';
 }
 
 /**
@@ -150,17 +205,25 @@ export function parseStructuredChunk(chunk: string, state: ParserState): ParseRe
   // Step 1: Find the opening `[` if not yet found
   if (!state.jsonStarted) {
     const bracketIndex = state.buffer.indexOf('[');
-    if (bracketIndex === -1) {
+    const braceIndex = state.buffer.indexOf('{');
+    if (braceIndex !== -1 && (bracketIndex === -1 || braceIndex < bracketIndex)) {
+      // Bare items with no opening `[` (`{"type":"action",...},{...}`): a model
+      // slip. Supply the `[` here, or the first `[` *inside* an item (a table's
+      // data) would be taken as the array start and the whole turn lost.
+      state.buffer = `[${state.buffer.slice(braceIndex)}`;
+      state.jsonStarted = true;
+      state.openedImplicitly = true;
+    } else if (bracketIndex === -1) {
       return result;
+    } else {
+      // Trim everything before `[` (markdown fences, explanatory text, etc.)
+      state.buffer = state.buffer.slice(bracketIndex);
+      state.jsonStarted = true;
     }
-    // Trim everything before `[` (markdown fences, explanatory text, etc.)
-    state.buffer = state.buffer.slice(bracketIndex);
-    state.jsonStarted = true;
   }
 
-  // Step 2: Check if the array is complete (closing `]` found)
-  const trimmed = state.buffer.trimEnd();
-  const isArrayClosed = trimmed.endsWith(']') && trimmed.length > 1;
+  // Step 2: Check if the array is complete (its own closing `]` found)
+  const isArrayClosed = closesTopLevelArray(state.buffer);
 
   // Step 3: Try incremental parse — jsonrepair first (fixes unescaped quotes), fallback to partial-json
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- partial-json returns any[]
@@ -194,7 +257,7 @@ export function parseStructuredChunk(chunk: string, state: ParserState): ParseRe
   for (let i = 0; i < state.lastParsedItemCount && i < parsed.length; i++) {
     const item = parsed[i];
     if (item?.type === 'text') textSegmentIndex++;
-    else if (item?.type === 'action') actionSegmentIndex++;
+    else if (item && (item.type === 'action' || actionShorthandName(item))) actionSegmentIndex++;
   }
 
   // Step 5: Emit newly completed items
@@ -269,14 +332,14 @@ export function looksLikeStructuredFragment(raw: string): boolean {
   // buffer. Anchoring to the start is deliberate: it still catches residue and
   // brace-less truncated tails like `type":"text","content":"...`, but does NOT
   // fire on natural speech that merely mentions a JSON example mid-sentence,
-  // e.g. `我们用对象 {"name":"树"} 表示一棵树。` — which must stay visible.
+  // e.g. `We represent a tree as the object {"name":"tree"}.` — which must stay visible.
   const hasSchemaKey =
     /^"?type"?\s*:\s*"(text|action)"/.test(trimmed) ||
     /^"(content|name|params|action_id)"\s*:/.test(trimmed);
   if (hasSchemaKey) return true;
   // A bare `{`/`[` opener counts only when it is immediately structural
   // (another opener, a quoted key, a closer, or end-of-string) — NOT any
-  // sentence that merely starts with a bracket, e.g. "[重点] ..." or set
+  // sentence that merely starts with a bracket, e.g. "[Key point] ..." or set
   // notation "{x | x > 0}".
   return /^[[{]\s*([[{"\]}]|$)/.test(trimmed);
 }
@@ -370,6 +433,20 @@ export function finalizeParser(state: ParserState): ParseResult {
     // parser can still recover. Intentionally NO raw-buffer fallback:
     // suppressing a truncated structured tail is safer than leaking
     // `{"type":"text",...` as visible speech.
+    // A `[` the parser supplied was never going to be closed by the model:
+    // close it, so a complete last item is kept rather than taken as truncated.
+    if (!state.openedImplicitly) {
+      log.warn(
+        `[finalizeParser] Output ended before its closing ] (${state.buffer.length} chars); recovering what parsed. Tail: ${state.buffer.slice(-160)}`,
+      );
+    }
+    if (state.openedImplicitly) {
+      const body = state.buffer
+        .trimEnd()
+        .replace(/```\s*$/, '')
+        .trimEnd();
+      if (body.endsWith('}')) state.buffer = `${body}]`;
+    }
     const finalChunk = parseStructuredChunk('', state);
     result.textChunks.push(...finalChunk.textChunks);
     result.actions.push(...finalChunk.actions);

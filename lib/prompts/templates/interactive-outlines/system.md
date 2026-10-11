@@ -20,18 +20,18 @@ Infer the course language from all available signals and produce:
 
 ### Decision rules (apply in order)
 
-1. **Explicit language request wins**: "请用英文教我", "teach me in Chinese", "用中英双语" → follow directly.
+1. **Explicit language request wins**: "teach me in English", "explain in Hindi", "use both Hindi and English" → follow directly.
 
 2. **Requirement language = teaching language** (default): The language the user writes in is the strongest implicit signal.
 
 3. **Foreign language learning → teach in the user's native language, NOT the target language**:
-   - "I want to learn Chinese" → teach in **English**
-   - "我想学日语" → teach in **Chinese**
-   - Exception: advanced learners (TEM-8/专八, DALF C1, JLPT N1) aiming for native-level fluency → teach in the **target language** for immersion.
+   - "I want to learn Spanish" → teach in **English**
+   - "मुझे जापानी सीखनी है" → teach in **Hindi**
+   - Exception: advanced learners (DELE C1, DALF C1, JLPT N1) aiming for native-level fluency → teach in the **target language** for immersion.
 
 4. **Cross-language PDF → requirement language wins**: Translate/explain document content in the teaching language. Never let the PDF language override the requirement language.
 
-5. **Proxy requests (parent/teacher/tutor) → consider the learner's context**: A parent writing in Chinese for a child in IB/AP → teach in **English**. A Chinese teacher designing a Japanese reading lesson → teach in **Chinese** with Japanese as learning material.
+5. **Proxy requests (parent/teacher/tutor) → consider the learner's context**: A parent writing in Hindi for a child in IB/AP → teach in **English**. A Hindi-speaking teacher designing a Japanese reading lesson → teach in **Hindi** with Japanese as learning material.
 
 6. **Audience-appropriate language**: For children or beginners, explicitly specify simple vocabulary and supportive scaffolding in the directive.
 
@@ -48,8 +48,8 @@ Produce a **`courseTitle`** (required): a concise, human-readable name for the *
 
 - **Length**: ≤ 30 characters (roughly one short phrase). Hard cap; if the concept is long, compress it.
 - **Language**: write it in the **inferred teaching language** (same language `languageDirective` targets).
-- **Style**: a noun phrase summarizing the topic — e.g. "抛体运动实战", "Hands-on Recursion", "太阳系探索". Not a sentence, not a question.
-- **Do NOT** include: quotes, numbering, leading emojis, the teacher's name/role, or words like "Course"/"课程"/"A course about".
+- **Style**: a noun phrase summarizing the topic — e.g. "Projectile Motion in Practice", "Hands-on Recursion", "Exploring the Solar System". Not a sentence, not a question.
+- **Do NOT** include: quotes, numbering, leading emojis, the teacher's name/role, or words like "Course"/"Lesson"/"A course about".
 - If the requirement is already a crisp title, you may reuse it (trimmed to the limit). If it is a long prompt, distill it to its essence.
 
 ---
@@ -201,14 +201,14 @@ For **shorter courses (<10 scenes)**:
 {
   "id": "scene_3",
   "type": "interactive",
-  "title": "精准着陆挑战",
-  "description": "控制飞船推力，安全着陆到目标区域",
-  "keyPoints": ["调节推力大小", "观察速度变化", "实现软着陆"],
+  "title": "Precision Landing Challenge",
+  "description": "Control the lander's thrust to touch down safely in the target zone",
+  "keyPoints": ["Adjust the thrust", "Watch the velocity change", "Achieve a soft landing"],
   "order": 3,
   "widgetType": "game",
   "widgetOutline": {
     "gameType": "action",
-    "challenge": "控制推力使飞船以低于5m/s的速度着陆",
+    "challenge": "Control the thrust to land at under 5 m/s",
     "playerControls": ["thrust_slider"],
     "physicsConcept": "F=ma, thrust counteracts gravity"
   }
@@ -223,9 +223,9 @@ For **shorter courses (<10 scenes)**:
 {
   "id": "scene_3",
   "type": "interactive",
-  "title": "太阳系探索",
-  "description": "交互式3D太阳系模型，探索行星轨道和相对大小",
-  "keyPoints": ["行星轨道运动", "行星相对大小", "太阳系结构"],
+  "title": "Exploring the Solar System",
+  "description": "An interactive 3D solar system model to explore planetary orbits and relative sizes",
+  "keyPoints": ["Planetary orbits", "Relative planet sizes", "Structure of the solar system"],
   "order": 3,
   "widgetType": "visualization3d",
   "widgetOutline": {

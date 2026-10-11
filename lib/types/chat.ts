@@ -351,6 +351,8 @@ export interface StatelessChatRequest {
     whiteboardOpen: boolean;
     /** Browser-owned manual visibility revision captured for this request. */
     whiteboardManualVisibilityRevision?: number;
+    /** What the learner drew on the whiteboard themselves, described in text by the browser. */
+    learnerSketch?: string;
     /**
      * Post-submit quiz state for the CURRENT scene, hydrated by the client
      * from localStorage when the active scene is a graded quiz. Lets the

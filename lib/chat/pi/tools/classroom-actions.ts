@@ -45,12 +45,21 @@ const WbDrawTextParams = Type.Object({
 type WbDrawTextParams = Static<typeof WbDrawTextParams>;
 
 const WbDrawShapeParams = Type.Object({
-  shape: Type.Union([Type.Literal('rectangle'), Type.Literal('circle'), Type.Literal('triangle')]),
+  shape: Type.Union([
+    Type.Literal('rectangle'),
+    Type.Literal('circle'),
+    Type.Literal('triangle'),
+    Type.Literal('right_triangle'),
+    Type.Literal('diamond'),
+  ]),
   x: Type.Number(),
   y: Type.Number(),
   width: Type.Number(),
   height: Type.Number(),
   fillColor: Type.Optional(Type.String()),
+  text: Type.Optional(Type.String()),
+  textColor: Type.Optional(Type.String()),
+  fontSize: Type.Optional(Type.Number()),
   elementId: Type.Optional(Type.String()),
 });
 type WbDrawShapeParams = Static<typeof WbDrawShapeParams>;
