@@ -621,7 +621,7 @@ export function AgentBar() {
   }, []);
 
   const allAgents = listAgents();
-  const agents = allAgents.filter((a) => !a.isGenerated);
+  const agents = allAgents.filter((a) => !a.isGenerated && !a.hidden);
   const teacherAgent = agents.find((a) => a.role === 'teacher');
   const selectedAgents = agents.filter((a) => selectedAgentIds.includes(a.id));
   const nonTeacherSelected = selectedAgents.filter((a) => a.role !== 'teacher');
@@ -665,7 +665,7 @@ export function AgentBar() {
         presetIds.unshift(teacherAgent.id);
       }
       setSelectedAgentIds(
-        presetIds.length > 0 ? presetIds : ['default-1', 'default-2', 'default-3'],
+        presetIds.length > 0 ? presetIds : ['default-1'],
       );
     } else {
       // Auto mode plays the current classroom's generated agents — leaving the

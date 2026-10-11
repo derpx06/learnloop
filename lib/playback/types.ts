@@ -1,6 +1,7 @@
 /**
  * Playback Types - Types for lecture playback and live discussion engine
  */
+import type { SpeechAction } from '@/lib/types/action';
 
 export interface PlaybackSnapshot {
   sceneIndex: number;
@@ -32,6 +33,8 @@ export interface TriggerEvent {
 export interface PlaybackEngineCallbacks {
   onModeChange?: (mode: EngineMode) => void;
   onSceneChange?: (sceneId: string) => void;
+  /** The speech line about to be spoken, with whatever the author attached to it (an emotion, say). */
+  onSpeechAction?: (action: SpeechAction) => void;
   onSpeechStart?: (text: string) => void;
   onSpeechEnd?: () => void;
   onTextDelta?: (content: string) => void;

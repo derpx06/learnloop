@@ -16,7 +16,8 @@ import { ContainBox } from '@/components/edit/ContainBox';
 import { useInWorkbenchPanel } from '@/lib/workbench/panel-context';
 import type { PPTElement } from '@openmaic/dsl';
 import type { WhiteboardElementReference } from '@/lib/types/chat';
-import { MascotOverlay } from '@/components/stage/mascot-overlay';
+import { MascotStage } from '@/components/stage/mascot-overlay';
+import { useIsVideoScene } from '@/components/stage/scene-video';
 import { useSettingsStore } from '@/lib/store/settings';
 import { SlideElementPickOverlay } from '@/components/canvas/slide-element-pick-overlay';
 
@@ -38,6 +39,12 @@ interface CanvasAreaProps extends CanvasToolbarProps {
   readonly whiteboardSpeech?: string;
   readonly onPickElement?: (element: PPTElement) => void;
   readonly onCancelElementPick?: () => void;
+  /** The line being spoken, the emotion its author gave it, and when a cue last fired: what the mascot reacts to. */
+  readonly mascotSpeech?: string | null;
+  readonly mascotEmotion?: string | null;
+  readonly mascotPointAt?: number;
+  /** The learner pressed the mascot to ask something. */
+  readonly onMascotPress?: () => void;
 }
 
 export function CanvasArea({
@@ -76,10 +83,16 @@ export function CanvasArea({
   onPickWhiteboardElement,
   whiteboardSpeech,
   onCancelElementPick,
+  mascotSpeech,
+  mascotEmotion,
+  mascotPointAt,
+  onMascotPress,
 }: CanvasAreaProps) {
   const { t } = useI18n();
   const inWorkbenchPanel = useInWorkbenchPanel();
   const mascotEnabled = useSettingsStore((s) => s.mascotEnabled);
+  // A video module has its own presenter: no second tutor on top of it.
+  const isVideoScene = useIsVideoScene(currentScene);
   const showControls = mode === 'playback' && !whiteboardOpen;
   const showPlayHint =
     showControls &&
@@ -151,9 +164,20 @@ export function CanvasArea({
           </div>
 
           {mascotEnabled &&
+            !isVideoScene &&
             mode === 'playback' &&
             !whiteboardOpen &&
-            currentScene?.type === 'slide' && <MascotOverlay speaking={engineState === 'playing'} />}
+            currentScene?.type === 'slide' && (
+              <MascotStage
+                engineState={engineState}
+                isLiveSession={isLiveSession}
+                speech={mascotSpeech}
+                emotion={mascotEmotion}
+                pointAt={mascotPointAt}
+                onPress={onMascotPress}
+                label={t('stage.askMascot')}
+              />
+            )}
 
           {/* Scene Content */}
           {currentScene && !whiteboardOpen && (

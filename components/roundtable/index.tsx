@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { MascotStage } from '@/components/stage/mascot-overlay';
+import { useIsVideoScene } from '@/components/stage/scene-video';
+import { useStageStore } from '@/lib/store';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Mic,
@@ -74,6 +77,11 @@ interface RoundtableProps {
   readonly onStopDiscussion?: () => void;
   readonly onContinueDiscussion?: () => void;
   readonly onInputActivate?: () => void;
+  /** Increases each time something else (the mascot) asks the learner's question box to open. */
+  readonly openInputSignal?: number;
+  /** What the mascot reacts to: the emotion the author gave the line, and when a spotlight/laser last fired. */
+  readonly mascotEmotion?: string | null;
+  readonly mascotPointAt?: number;
   readonly onUserInputActivity?: (
     kind: 'text_input' | 'composition_start' | 'recording_start',
   ) => void;
@@ -182,6 +190,9 @@ export function Roundtable({
   onStopDiscussion,
   onContinueDiscussion,
   onInputActivate,
+  openInputSignal,
+  mascotEmotion,
+  mascotPointAt,
   onUserInputActivity,
 
   onResumeTopic,
@@ -233,6 +244,11 @@ export function Roundtable({
   const agentScrollRef = useRef<HTMLDivElement>(null);
   const bubbleScrollRef = useRef<HTMLDivElement>(null);
   const teacherAvatarRef = useRef<HTMLDivElement>(null);
+  // On a video module the video is the presenter: the tutor sprite stays out of it.
+  const currentScene = useStageStore(
+    (st) => st.scenes.find((x) => x.id === st.currentSceneId) ?? null,
+  );
+  const isVideoScene = useIsVideoScene(currentScene);
   const studentAvatarRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const userMessageClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -435,6 +451,15 @@ export function Roundtable({
       setIsVoiceOpen(false);
     }
   };
+
+  // The mascot asks for the question box: open it once per request.
+  const lastOpenSignalRef = useRef(openInputSignal ?? 0);
+  useEffect(() => {
+    if (openInputSignal === undefined || openInputSignal === lastOpenSignalRef.current) return;
+    lastOpenSignalRef.current = openInputSignal;
+    if (!isInputOpen) handleToggleInput();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new request should open the box
+  }, [openInputSignal]);
 
   const handleToggleVoice = () => {
     if (isVoiceOpen) {
@@ -1191,35 +1216,31 @@ export function Roundtable({
               <HoverCard openDelay={300} closeDelay={100}>
                 <HoverCardTrigger asChild>
                   <div className="flex flex-col items-center gap-1">
-                    <div
-                      className={cn(
-                        'relative w-12 h-12 rounded-full transition-all duration-500 flex items-center justify-center',
-                        activeRole === 'teacher' ? 'scale-105' : 'opacity-90 scale-95',
-                      )}
-                    >
+                    {!isVideoScene && (
                       <div
                         className={cn(
-                          'absolute inset-0 rounded-full border-2 transition-all duration-500',
-                          activeRole === 'teacher'
-                            ? 'border-purple-500 dark:border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.4)]'
-                            : 'border-gray-200 dark:border-gray-700 group-hover:border-purple-300 dark:group-hover:border-purple-600',
+                          'transition-all duration-500',
+                          activeRole === 'teacher' ? 'scale-105' : 'opacity-90',
                         )}
-                      />
-
-                      <div className="w-10 h-10 rounded-full bg-white dark:bg-gray-800 overflow-hidden relative z-10 shadow-sm border border-gray-50 dark:border-gray-700">
-                        <img
-                          src={teacherAvatar}
-                          alt={teacherName}
-                          className="w-full h-full object-cover"
+                      >
+                        <MascotStage
+                          variant="inline"
+                          engineState={
+                            engineMode === 'playing'
+                              ? 'playing'
+                              : engineMode === 'paused'
+                                ? 'paused'
+                                : 'idle'
+                          }
+                          isLiveSession={isStreaming || isTopicPending || engineMode === 'live'}
+                          speech={lectureSpeech}
+                          emotion={mascotEmotion}
+                          pointAt={mascotPointAt}
+                          onPress={handleToggleInput}
+                          label={t('stage.askMascot')}
                         />
                       </div>
-
-                      {activeRole === 'teacher' && (
-                        <div className="absolute -right-0.5 top-0.5 w-4 h-4 bg-green-500 dark:bg-green-400 rounded-full border-2 border-white dark:border-gray-800 flex items-center justify-center z-20">
-                          <div className="w-1 h-1 bg-white rounded-full animate-pulse" />
-                        </div>
-                      )}
-                    </div>
+                    )}
 
                     <span
                       className={cn(

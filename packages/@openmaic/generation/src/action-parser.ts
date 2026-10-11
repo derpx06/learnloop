@@ -94,12 +94,17 @@ export function parseActionsFromStructuredOutput(
     const typedItem = item as Record<string, unknown>;
 
     if (typedItem.type === 'text') {
-      const text = ((typedItem.content as string) || '').trim();
+      const text = (typeof typedItem.content === 'string' ? typedItem.content : '').trim();
       if (text) {
+        const emotion =
+          typeof typedItem.emotion === 'string' && typedItem.emotion.trim()
+            ? typedItem.emotion.trim()
+            : undefined;
         actions.push({
           id: `action_${nanoid(8)}`,
           type: 'speech',
           text,
+          ...(emotion ? { emotion } : {}),
         });
       }
     } else if (typedItem.type === 'action') {

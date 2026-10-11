@@ -39,7 +39,8 @@ describe('generateSceneOutlinesFromRequirements', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(result.data?.languageDirective).toBe('Teach in English.');
+    // English only for now: the model's directive is replaced.
+    expect(result.data?.languageDirective).toBe(DEFAULT_LANGUAGE_DIRECTIVE);
     expect(result.data?.courseTitle).toBe('Photosynthesis Basics');
     expect(result.data?.outlines[0]?.id).toBeTruthy();
     expect(result.data?.outlines[0]?.order).toBe(1);

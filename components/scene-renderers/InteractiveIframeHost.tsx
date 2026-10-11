@@ -25,6 +25,7 @@ import {
   makeInteractiveElementRef,
 } from '@/lib/workbench/element-refs';
 import { InteractiveRuntimeErrorBanner } from './InteractiveRuntimeErrorBanner';
+import { useInteractiveRepair } from './use-interactive-repair';
 
 type InteractivePickerMessage = {
   __maicInteractive?: boolean;
@@ -405,6 +406,7 @@ function PooledIframe({
     rect.width > 0 &&
     rect.height > 0;
   const latestRuntimeError = runtimeErrors?.[runtimeErrors.length - 1];
+  const repairStatus = useInteractiveRepair(sceneId, entry.sourceHtml, latestRuntimeError);
   const showRuntimeError =
     shown &&
     typeof latestRuntimeError === 'string' &&
@@ -453,6 +455,7 @@ function PooledIframe({
       {showRuntimeError && latestRuntimeError ? (
         <InteractiveRuntimeErrorBanner
           message={latestRuntimeError}
+          repairStatus={repairStatus}
           onDismiss={() => setDismissedRuntimeSignature(runtimeErrorSignature)}
         />
       ) : null}

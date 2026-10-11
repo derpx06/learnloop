@@ -59,6 +59,8 @@ export interface SpeechAction extends ActionBase {
   audioInvalidated?: boolean;
   voice?: string;
   speed?: number; // default 1.0
+  /** How the teacher feels while saying this line (a mascot pose name); the player derives one from the text when absent. */
+  emotion?: string;
 }
 
 /** Open whiteboard (wait for animation) */

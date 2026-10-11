@@ -46,6 +46,11 @@ import type { Action, DiscussionAction, SpeechAction } from '@/lib/types/action'
 import { cn } from '@/lib/utils';
 import { ChatArea, type ChatAreaRef } from '@/components/chat/chat-area';
 import type { SessionCleanupPayload } from '@/components/chat/use-chat-sessions';
+import {
+  SCENE_VIDEO_PLAY_EVENT,
+  currentSceneVideo,
+  useIsVideoScene,
+} from '@/components/stage/scene-video';
 import { agentsToParticipants, useAgentRegistry } from '@/lib/orchestration/registry/store';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import {
@@ -300,6 +305,25 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
     }, [selectedAgentIds]);
 
     const engineRef = useRef<PlaybackEngine | null>(null);
+
+    // A scene's own video has a voice: when it plays or resumes, the lecture narration stops so they never overlap.
+    useEffect(() => {
+      const silenceNarration = () => {
+        const engine = engineRef.current;
+        if (engine && engine.getMode() === 'playing') engine.pause();
+      };
+      window.addEventListener(SCENE_VIDEO_PLAY_EVENT, silenceNarration);
+      return () => window.removeEventListener(SCENE_VIDEO_PLAY_EVENT, silenceNarration);
+    }, []);
+
+    // On a video module the play button drives the video itself; the lecture narration never starts under it.
+    const isVideoScene = useIsVideoScene(currentScene);
+
+    // What the mascot reacts to: the emotion the author attached to the line, and when a spotlight/laser last fired.
+    const [lectureEmotion, setLectureEmotion] = useState<string | null>(null);
+    const [pointAt, setPointAt] = useState(0);
+    // Pressing the mascot pauses the lecture and opens the question box.
+    const [askSignal, setAskSignal] = useState(0);
     const audioPlayerRef = useRef(createAudioPlayer());
     const chatAreaRef = useRef<ChatAreaRef>(null);
     const lectureSessionIdRef = useRef<string | null>(null);
@@ -810,6 +834,9 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           onSceneChange: (_sceneId) => {
             // Scene change handled by engine
           },
+          onSpeechAction: (speechAction) => {
+            setLectureEmotion(speechAction.emotion ?? null);
+          },
           onSpeechStart: (text) => {
             setLectureSpeech(text);
             // Add to lecture session with incrementing index for dedup
@@ -834,6 +861,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
             setActiveBubbleId(null);
           },
           onEffectFire: (effect: Effect) => {
+            if (effect.kind === 'spotlight' || effect.kind === 'laser') setPointAt(Date.now());
             // Add to lecture session with incrementing index
             if (
               lectureSessionIdRef.current &&
@@ -1166,6 +1194,16 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
       const engine = engineRef.current;
       if (!engine) return;
 
+      if (isVideoScene) {
+        // The video is the lesson here: play/pause drives it (or does nothing while it is still being made).
+        const video = currentSceneVideo();
+        if (video) {
+          if (video.paused) void video.play().catch(() => {});
+          else video.pause();
+        }
+        return;
+      }
+
       const mode = engine.getMode();
       if (mode === 'playing' || mode === 'live') {
         saveSceneResumePosition(currentScene?.id, currentPlaybackActionIndexRef.current);
@@ -1203,7 +1241,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
           engine.continuePlayback();
         }
       }
-    }, [playbackCompleted, currentScene, saveSceneResumePosition]);
+    }, [playbackCompleted, currentScene, saveSceneResumePosition, isVideoScene]);
 
     // get scene information
     const isPendingScene = currentSceneId === PENDING_SCENE_ID;
@@ -1737,6 +1775,14 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
               scenesCount={totalScenesCount}
               mode={mode}
               engineState={canvasEngineState}
+              mascotSpeech={lectureSpeech}
+              mascotEmotion={lectureEmotion}
+              mascotPointAt={pointAt}
+              onMascotPress={() => {
+                const engine = engineRef.current;
+                if (engine && engine.getMode() === 'playing') engine.pause();
+                setAskSignal((n) => n + 1);
+              }}
               isLiveSession={
                 chatIsStreaming ||
                 chatIsSoftClosing ||
@@ -1902,6 +1948,9 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
                 onUserInputActivity={() => {
                   handleContinueDiscussion();
                 }}
+                openInputSignal={askSignal}
+                mascotEmotion={lectureEmotion}
+                mascotPointAt={pointAt}
                 onInputActivate={() => {
                   // Level-1 pause: freeze buffer tick + TTS audio while SSE keeps buffering.
                   // User resumes manually via Space / pause button after closing the input.

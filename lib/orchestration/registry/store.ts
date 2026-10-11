@@ -257,6 +257,9 @@ export function resetAgentRegistryLoadForTests(): void {
   serverQueue = Promise.resolve();
 }
 
+/** Every participant shows the mascot, so older classrooms with a different cast look the same. */
+export const MASCOT_AVATAR = '/avatars/mascot.png';
+
 /**
  * Convert agents to roundtable participants
  * Maps agent roles to participant roles for the UI
@@ -292,14 +295,19 @@ export function agentsToParticipants(
 
     // Use i18n name for default agents, fall back to registry name
     const i18nName = t?.(`settings.agentNames.${agent.id}`);
-    const displayName =
+    let displayName =
       i18nName && i18nName !== `settings.agentNames.${agent.id}` ? i18nName : agent.name;
+    // The mascot teaches every classroom, including ones made with a different cast.
+    if (role === 'teacher') {
+      const pixel = t?.('settings.agentNames.default-1');
+      if (pixel && pixel !== 'settings.agentNames.default-1') displayName = pixel;
+    }
 
     participants.push({
       id: agent.id,
       name: displayName,
       role,
-      avatar: agent.avatar,
+      avatar: MASCOT_AVATAR,
       isOnline: true,
       isSpeaking: false,
     });

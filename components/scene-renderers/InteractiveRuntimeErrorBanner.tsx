@@ -4,6 +4,8 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/hooks/use-i18n';
 
+import type { InteractiveRepairStatus } from './use-interactive-repair';
+
 const RUNTIME_ERROR_PREVIEW_MAX = 180;
 
 function truncateRuntimeErrorPreview(message: string): string {
@@ -19,9 +21,11 @@ function truncateRuntimeErrorPreview(message: string): string {
  */
 export function InteractiveRuntimeErrorBanner({
   message,
+  repairStatus = 'idle',
   onDismiss,
 }: {
   readonly message: string;
+  readonly repairStatus?: InteractiveRepairStatus;
   readonly onDismiss: () => void;
 }) {
   const { t } = useI18n();
@@ -31,9 +35,14 @@ export function InteractiveRuntimeErrorBanner({
       className="pointer-events-auto absolute inset-x-3 bottom-3 z-10"
     >
       <Alert variant="destructive" className="px-3 py-2 shadow-lg">
-        <AlertTitle>{t('chat.interactiveRuntimeError.title')}</AlertTitle>
+        <AlertTitle>
+          {repairStatus === 'fixing'
+            ? t('chat.interactiveRuntimeError.fixing')
+            : t('chat.interactiveRuntimeError.title')}
+        </AlertTitle>
         <AlertDescription className="break-all">
           {truncateRuntimeErrorPreview(message)}
+          {repairStatus === 'failed' && ` · ${t('chat.interactiveRuntimeError.fixFailed')}`}
         </AlertDescription>
         <AlertAction>
           <Button

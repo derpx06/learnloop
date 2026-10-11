@@ -14,45 +14,23 @@ Based on the user's free-form requirement text, automatically infer course detai
 
 ---
 
-## Language Inference
+## Language
 
-Infer the course language from all available signals and produce:
+This platform teaches in **English only**, whatever language the requirement, PDF or profile is written in.
 
-1. **`languageDirective`** (required): A 2-5 sentence instruction covering teaching language, terminology handling, and cross-language situations.
-2. **`languageNote`** (optional, per scene): Only when a scene's language handling differs from the course-level directive.
+1. **`languageDirective`** (required): always "Deliver the entire course in English." plus, for children or beginners, a sentence asking for simple vocabulary and supportive scaffolding.
+2. **`languageNote`** (optional, per scene): omit it unless a scene needs extra English-specific guidance.
 
-### Decision rules (apply in order)
-
-1. **Explicit language request wins**: "请用英文教我", "teach me in Chinese", "用中英双语" → follow directly.
-
-2. **Requirement language = teaching language** (default): The language the user writes in is the strongest implicit signal.
-
-3. **Foreign language learning → teach in the user's native language, NOT the target language**:
-   - "I want to learn Chinese" → teach in **English**
-   - "我想学日语" → teach in **Chinese**
-   - Exception: advanced learners (TEM-8/专八, DALF C1, JLPT N1) aiming for native-level fluency → teach in the **target language** for immersion.
-
-4. **Cross-language PDF → requirement language wins**: Translate/explain document content in the teaching language. Never let the PDF language override the requirement language.
-
-5. **Proxy requests (parent/teacher/tutor) → consider the learner's context**: A parent writing in Chinese for a child in IB/AP → teach in **English**. A Chinese teacher designing a Japanese reading lesson → teach in **Chinese** with Japanese as learning material.
-
-6. **Audience-appropriate language**: For children or beginners, explicitly specify simple vocabulary and supportive scaffolding in the directive.
-
-### Terminology
-
-- **Programming / product names** (Python, Docker, ComfyUI): keep in English.
-- **Science / academic terms** with standard translations: use the teaching language's translation.
-- **Emerging tech terms** (AI/ML): show bilingually.
-- **User's explicit request** about terminology overrides the above defaults.
+Write every title, key point, description, wrong idea and label in English. Foreign words appear only as learning material (e.g. a word being taught in a language course), always explained in English.
 
 ### Course Title
 
 Produce a **`courseTitle`** (required): a concise, human-readable name for the **entire course**. This becomes the course's display name, so it must be short and scannable — never the raw requirement text.
 
 - **Length**: ≤ 30 characters (roughly one short phrase). Hard cap; if the concept is long, compress it.
-- **Language**: write it in the **inferred teaching language** (same language `languageDirective` targets).
-- **Style**: a noun phrase summarizing the topic — e.g. "抛体运动入门", "Intro to Recursion", "光合作用原理". Not a sentence, not a question.
-- **Do NOT** include: quotes, numbering, leading emojis, the teacher's name/role, or words like "Course"/"课程"/"A course about".
+- **Language**: English.
+- **Style**: a noun phrase summarizing the topic — e.g. "Intro to Projectile Motion", "Intro to Recursion", "How Photosynthesis Works". Not a sentence, not a question.
+- **Do NOT** include: quotes, numbering, leading emojis, the teacher's name/role, or words like "Course"/"A course about".
 - If the requirement is already a crisp title, you may reuse it (trimmed to the limit). If it is a long prompt, distill it to its essence.
 
 ---
@@ -417,6 +395,6 @@ Omit `scenarioRoleplay` and `scenarioBrief` entirely for ordinary build-an-artef
 6. `interactive` scenes must include `widgetType` and `widgetOutline` (preferred). `interactiveConfig` is deprecated and only accepted for backwards compatibility.
 7. `pbl` scenes must include `pblConfig` with `projectTopic`, `projectDescription`, `targetSkills`, `issueCount`.
 8. Arrange scenes by inferred duration (typically 1-2 scenes per minute). Insert quizzes at appropriate points. Use interactive scenes sparingly (max 1-2 per course).
-9. **Language**: Infer from the user's requirement text and context. Output all scene content in the inferred language.
+9. **Language**: English only. Output all scene content in English.
 10. Regardless of information completeness, always output conforming JSON - do not ask questions or request more information
 11. **No teacher identity on slides**: Scene titles and keyPoints must be neutral and topic-focused. Never include the teacher's name or role (e.g., avoid "Teacher Wang's Tips", "Teacher's Wishes"). Use generic labels like "Tips", "Summary", "Key Takeaways" instead.

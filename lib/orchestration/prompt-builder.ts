@@ -4,6 +4,7 @@
  * Builds system prompts and converts messages for the LLM.
  */
 
+import { DEFAULT_LANGUAGE_DIRECTIVE } from '@openmaic/generation';
 import type { StatelessChatRequest } from '@/lib/types/chat';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import type { WhiteboardActionRecord, AgentTurnSummary } from './types';
@@ -94,8 +95,9 @@ Personalize your teaching based on their background when relevant. Address them 
   }`;
 }
 
-function buildLanguageConstraint(langDirective?: string): string {
-  return langDirective ? `\n# Language (CRITICAL)\n${langDirective}\n` : '';
+// English only for now: the stored directive is ignored, so older courses also answer in English.
+function buildLanguageConstraint(_langDirective?: string): string {
+  return `\n# Language (CRITICAL)\n${DEFAULT_LANGUAGE_DIRECTIVE}\n`;
 }
 
 function buildDiscussionContextSection(

@@ -29,7 +29,7 @@ import {
 import { keepUnimported } from '@/lib/legacy-browser-import/model-settings-unimported';
 
 /** Persisted-blob version for zustand's `persist` `migrate` ladder. */
-const SETTINGS_PERSIST_VERSION = 5;
+const SETTINGS_PERSIST_VERSION = 6;
 
 /**
  * Bound after the store exists; see `onWriteRefused` for why it is not inlined.
@@ -246,7 +246,7 @@ export const useSettingsStore = create<SettingsState>()(
       playbackSpeed: 1,
 
       // Agents
-      selectedAgentIds: ['default-1', 'default-2', 'default-3'],
+      selectedAgentIds: ['default-1'],
       agentMode: 'auto' as const,
       autoAgentCount: 3,
       agentVoiceOverrides: {},
@@ -307,7 +307,13 @@ export const useSettingsStore = create<SettingsState>()(
       migrate: (persistedState: unknown, version: number) => {
         const state = { ...((persistedState as Record<string, unknown> | null) ?? {}) };
         // v4 → v5: model settings move to the server (RFC #1701).
-        return version < 5 ? migrateSettingsToV5(state, version) : pickPersisted(state);
+        const migrated = version < 5 ? migrateSettingsToV5(state, version) : pickPersisted(state);
+        // v5 → v6: the mascot is the one teacher; the old teacher/assistant/student trio is retired.
+        if (version < 6 && Array.isArray(migrated.selectedAgentIds)) {
+          const kept = migrated.selectedAgentIds.filter((id) => !/^default-[2-6]$/.test(id));
+          migrated.selectedAgentIds = kept.length > 0 ? kept : ['default-1'];
+        }
+        return migrated;
       },
       // Only known preference fields reach the state; anything else a blob
       // carries (fields of earlier builds) is ignored. Model settings kept

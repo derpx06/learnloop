@@ -254,13 +254,14 @@ export async function generateSceneContent(
     generatedMediaMapping,
     resolvedVisionImages,
     agents,
-    languageDirective,
     targetLanguage,
     userRequirements,
     allowProceduralSkill = false,
     editDirective,
     baselineContent,
   } = options;
+  // English only for now: stored stages may carry an older, non-English directive.
+  const languageDirective = DEFAULT_LANGUAGE_DIRECTIVE;
 
   // Unified path for interactive scenes (both normal and ultra mode)
   if (outline.type === 'interactive') {
@@ -634,7 +635,7 @@ async function generateSlideContent(
   learnerBrief?: string,
 ): Promise<GeneratedSlideContent | null> {
   // Build assigned images description for the prompt
-  let assignedImagesText = '无可用图片，禁止插入任何 image 元素';
+  let assignedImagesText = 'No images available. Do not insert any image elements.';
   let visionImages: Array<{ id: string; src: string }> | undefined;
 
   if (assignedImages && assignedImages.length > 0) {
@@ -712,7 +713,7 @@ async function generateSlideContent(
 
     if (mediaParts.length > 0) {
       const mediaText = mediaParts.join('\n\n');
-      if (assignedImagesText.includes('禁止插入') || assignedImagesText.includes('No images')) {
+      if (assignedImagesText.includes('No images')) {
         assignedImagesText = mediaText;
       } else {
         assignedImagesText += `\n\n${mediaText}`;
@@ -730,7 +731,7 @@ async function generateSlideContent(
     title: outline.title,
     description: outline.description,
     keyPoints: (outline.keyPoints || []).map((p, i) => `${i + 1}. ${p}`).join('\n'),
-    elements: '（根据要点自动生成）',
+    elements: '(generate from the key points)',
     assignedImages: assignedImagesText,
     canvas_width: canvasWidth,
     canvas_height: canvasHeight,
@@ -810,8 +811,14 @@ async function generateSlideContent(
   const visible = (list: string[]) => list.filter((i) => !/too small to read/.test(i));
   let draft: GeneratedSlideData = generatedData;
   let issues = lintSlideGeometry(draft.elements);
-  for (let round = 0; round < 2 && issues.length && (round === 0 || visible(issues).length); round++) {
-    log.info(`Slide "${outline.title}" has ${issues.length} layout issue(s); asking for revision ${round + 1}`);
+  for (
+    let round = 0;
+    round < 2 && issues.length && (round === 0 || visible(issues).length);
+    round++
+  ) {
+    log.info(
+      `Slide "${outline.title}" has ${issues.length} layout issue(s); asking for revision ${round + 1}`,
+    );
     try {
       const revised: GeneratedSlideData | null = parseJsonResponse<GeneratedSlideData>(
         await aiCall(
@@ -822,7 +829,9 @@ async function generateSlideContent(
           })}\n\nIt has these layout problems (measured on the ${canvasWidth} × ${canvasHeight} canvas):\n${issues
             .slice(0, 12)
             .map((i) => `- ${i}`)
-            .join('\n')}\n\nReturn the full corrected slide JSON. Keep the content and design; move or resize elements only as needed to fix these problems.`,
+            .join(
+              '\n',
+            )}\n\nReturn the full corrected slide JSON. Keep the content and design; move or resize elements only as needed to fix these problems.`,
           visionImages,
         ),
       );
@@ -832,7 +841,9 @@ async function generateSlideContent(
       draft = revised;
       issues = left;
     } catch (err) {
-      log.warn(`Slide layout revision failed, keeping the previous draft: ${err instanceof Error ? err.message : String(err)}`);
+      log.warn(
+        `Slide layout revision failed, keeping the previous draft: ${err instanceof Error ? err.message : String(err)}`,
+      );
       break;
     }
   }
@@ -1272,6 +1283,51 @@ function extractHtml(
   return null;
 }
 
+/**
+ * Runtime rules appended to every widget prompt. Each one is a bug generated
+ * pages kept shipping (e.g. `loadTree()` and `resetSimulation()` calling each
+ * other until the stack overflowed).
+ */
+const WIDGET_RUNTIME_RULES = `
+
+## Runtime safety (the page must run without errors)
+- No function may call itself through another function: a reset/init/load function must NOT call a function that calls it back. Keep data loading, state reset and drawing as separate one-way steps (load → reset state → draw).
+- Event handlers must not dispatch events that trigger the same handler, and setting an input's value must not be followed by \`dispatchEvent\` on it inside its own listener.
+- Look up every element after the DOM exists and check it is not null before use; every id you query must exist in the HTML.
+- Every \`requestAnimationFrame\` / \`setInterval\` loop must have a clear stop condition, and starting twice must not create two loops.
+- Wrap setup code in try/catch only to report errors, never to hide broken logic.
+- All visible text (labels, buttons, messages, alerts) must be in English.`;
+
+const REPAIR_SYSTEM = `You fix bugs in a self-contained interactive HTML teaching page. You get the page and the error the browser reported.
+Find the ROOT CAUSE (for "Maximum call stack size exceeded", look for functions that call each other in a cycle, or event handlers that re-trigger themselves) and fix it.
+Keep the design, layout, features, ids and text the same, except: all visible text must be in English.
+Reply with the complete corrected HTML document only, from <!DOCTYPE html> to </html>, with no explanation.`;
+
+/**
+ * Ask the model to fix a widget page given the error it threw (a browser
+ * runtime error, or a syntax failure at generation). Returns the repaired,
+ * post-processed HTML, or null when the reply is not a valid page.
+ */
+export async function repairInteractiveHtml(
+  aiCall: AICallFn,
+  html: string,
+  error: string,
+  log: GenerationLogger = noopGenerationLogger,
+): Promise<string | null> {
+  const response = await aiCall(
+    REPAIR_SYSTEM,
+    `Error reported: ${error.slice(0, 1000)}\n\nPage:\n${html}`,
+  );
+  const fixed = extractHtml(response, log);
+  if (!fixed) return null;
+  const syntax = findInteractiveScriptSyntaxFailure(fixed);
+  if (syntax) {
+    log.warn(`Repaired widget still has invalid JavaScript: ${syntax.message}`);
+    return null;
+  }
+  return postProcessInteractiveHtml(fixed);
+}
+
 // ==================== Ultra Mode Widget Generation ====================
 
 /**
@@ -1402,7 +1458,7 @@ export async function generateWidgetContent(
   }
 
   log.info(`Generating ${widgetType} widget for: ${outline.title}`);
-  const response = await aiCall(prompts.system, prompts.user);
+  const response = await aiCall(prompts.system + WIDGET_RUNTIME_RULES, prompts.user);
   const html = extractHtml(response, log);
 
   if (!html) {
@@ -1414,11 +1470,21 @@ export async function generateWidgetContent(
   // Reject visually valid but inert widgets whose classic inline JS cannot parse.
   const scriptSyntaxFailure = findInteractiveScriptSyntaxFailure(html);
   if (scriptSyntaxFailure) {
-    log.error(
-      `Generated ${widgetType} widget contains invalid inline JavaScript in script #${scriptSyntaxFailure.scriptIndex}: ${scriptSyntaxFailure.message}`,
+    log.warn(
+      `Generated ${widgetType} widget contains invalid inline JavaScript in script #${scriptSyntaxFailure.scriptIndex}: ${scriptSyntaxFailure.message}; asking the model to fix it`,
     );
-    options.onFailure?.({ code: 'invalid-model-output' });
-    return null;
+    const repaired = await repairInteractiveHtml(
+      aiCall,
+      html,
+      `SyntaxError in script #${scriptSyntaxFailure.scriptIndex}: ${scriptSyntaxFailure.message}`,
+      log,
+    ).catch(() => null);
+    if (!repaired) {
+      log.error(`Could not repair the ${widgetType} widget for: ${outline.title}`);
+      options.onFailure?.({ code: 'invalid-model-output' });
+      return null;
+    }
+    return { html: repaired, widgetType, widgetConfig: extractWidgetConfig(repaired, widgetType) };
   }
 
   // Extract widget config from HTML if present
@@ -1788,7 +1854,8 @@ export async function generateSceneActions(
   aiCall: AICallFn,
   options: SceneActionsOptions = {},
 ): Promise<Action[]> {
-  const { ctx, agents, userProfile, languageDirective } = options;
+  const { ctx, agents, userProfile } = options;
+  const languageDirective = DEFAULT_LANGUAGE_DIRECTIVE; // English only for now
   const log = options.logger ?? noopGenerationLogger;
   const agentsText = formatAgentsForPrompt(agents);
 
@@ -1941,8 +2008,8 @@ function generateDefaultPBLActions(_outline: SceneOutline): Action[] {
     {
       id: `action_${nanoid(8)}`,
       type: 'speech',
-      title: 'PBL 项目介绍',
-      text: '现在让我们开始一个项目式学习活动，了解项目的驱动问题，并在项目工作区中逐步探索和实践。',
+      title: 'Project introduction',
+      text: "Now let's start a project-based activity. We'll look at the project's driving question, then explore and practise step by step in the project workspace.",
     },
   ];
 }
@@ -1952,7 +2019,10 @@ function generateDefaultPBLActions(_outline: SceneOutline): Action[] {
  */
 function formatElementsForPrompt(elements: PPTElement[]): string {
   const clip = (v: unknown, n: number) => {
-    const t = String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const t = String(v ?? '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     return t.length > n ? `${t.slice(0, n)}...` : t;
   };
   return elements
@@ -1963,7 +2033,9 @@ function formatElementsForPrompt(elements: PPTElement[]): string {
         summary = `Content summary: "${clip(e.content, 160)}"`;
       } else if (el.type === 'chart' && 'chartType' in el) {
         const data = e.data as { labels?: unknown[] } | undefined;
-        const labels = Array.isArray(data?.labels) ? `, labels: ${clip(data.labels.join(', '), 80)}` : '';
+        const labels = Array.isArray(data?.labels)
+          ? `, labels: ${clip(data.labels.join(', '), 80)}`
+          : '';
         summary = `Chart type: ${el.chartType}${labels}`;
       } else if (el.type === 'image') {
         const alt = clip(e.alt ?? e.caption ?? e.name, 80);
@@ -2026,7 +2098,9 @@ function processActions(
       elements.length > 0 &&
       !elementIds.has(processedAction.elementId)
     ) {
-      log.warn(`Dropping ${processedAction.type} with unknown elementId: ${processedAction.elementId}`);
+      log.warn(
+        `Dropping ${processedAction.type} with unknown elementId: ${processedAction.elementId}`,
+      );
       return [];
     }
 
@@ -2035,8 +2109,14 @@ function processActions(
       if (processedAction.agentId && agentIds.has(processedAction.agentId)) {
         // agentId valid — keep it
       } else {
-        // agentId missing or invalid — pick a random student, or non-teacher, or skip
-        const pool = studentAgents.length > 0 ? studentAgents : nonTeacherAgents;
+        // agentId missing or invalid — pick a random student, or non-teacher, or (a one-teacher
+        // classroom) the teacher itself
+        const pool =
+          studentAgents.length > 0
+            ? studentAgents
+            : nonTeacherAgents.length > 0
+              ? nonTeacherAgents
+              : agents;
         if (pool.length > 0) {
           const picked = pool[Math.floor(Math.random() * pool.length)];
           log.warn(
@@ -2091,8 +2171,8 @@ function generateDefaultQuizActions(_outline: SceneOutline): Action[] {
     {
       id: `action_${nanoid(8)}`,
       type: 'speech',
-      title: '测验引导',
-      text: '现在让我们来做一个小测验，检验一下学习成果。',
+      title: 'Quiz intro',
+      text: "Now let's take a short quiz to check what we've learned.",
     },
   ];
 }
@@ -2105,8 +2185,8 @@ function generateDefaultInteractiveActions(_outline: SceneOutline): Action[] {
     {
       id: `action_${nanoid(8)}`,
       type: 'speech',
-      title: '交互引导',
-      text: '现在让我们通过交互式可视化来探索这个概念。请尝试操作页面中的元素，观察变化。',
+      title: 'Interactive intro',
+      text: "Now let's explore this idea with an interactive visualization. Try the controls on the page and watch what changes.",
     },
   ];
 }
