@@ -24,6 +24,7 @@ export const UpdateActionUtil = registerActionUtil(
 			if (!action.complete) return action
 
 			const { update } = action
+			if (!update || typeof update !== 'object') return null
 
 			// Ensure the shape ID refers to a real shape
 			const shapeId = helpers.ensureShapeIdExists(toSimpleShapeId(update.shapeId))

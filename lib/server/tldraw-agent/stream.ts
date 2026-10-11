@@ -30,9 +30,10 @@ function courseSection(course: WhiteboardCourse): string {
 The user is a learner studying the course "${course.name}" in LearnLoop, and this whiteboard belongs to that course. When they ask you to explain, sketch or summarize something, ground it in this course and draw it so it teaches: clear labels, simple diagrams, one idea at a time.${about}`;
 }
 
-/** Models often wrap JSON in a ```json fence even when told not to; the parser needs raw JSON. */
+/** Models often wrap JSON in a ```json fence (sometimes after a sentence) even when told not to: start after it. */
 function stripCodeFence(text: string): string {
-  return text.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
+  const fence = text.match(/```(?:json)?[^\n]*\n/i);
+  return fence ? text.slice(fence.index! + fence[0].length) : text;
 }
 
 /**
@@ -54,7 +55,8 @@ export async function* streamWhiteboardActions(
   ];
 
   const { textStream } = streamLLM(
-    { model, messages, maxOutputTokens: 8192, abortSignal: signal },
+    // a long explanation is many actions: 8k tokens cut boards off mid-action
+    { model, messages, maxOutputTokens: 32768, abortSignal: signal },
     'whiteboard-agent',
     thinkingConfig,
   );
@@ -70,12 +72,14 @@ export async function* streamWhiteboardActions(
     const actions = partial?.actions;
     if (!Array.isArray(actions) || actions.length === 0) continue;
 
-    // The list grew past the cursor: the action before it is finished.
-    if (actions.length > cursor) {
+    // The list grew past the cursor: every action before the last is finished
+    // (one chunk can complete several, so catch up on all of them).
+    while (actions.length > cursor) {
       const done = actions[cursor - 1] as AgentAction | undefined;
       if (done) {
         yield { ...done, complete: true, time: Date.now() - startTime };
         pending = null;
+        startTime = Date.now();
       }
       cursor++;
     }
@@ -93,6 +97,7 @@ export async function* streamWhiteboardActions(
   // Text that never parsed into actions is a reply in the wrong format. Fail it
   // rather than return nothing, which the agent would take as a reason to retry.
   if (cursor === 0 && buffer.trim()) {
+    console.warn('[whiteboard] unreadable model reply:', buffer.slice(0, 400));
     throw new Error('The whiteboard model replied in a format the board cannot read.');
   }
 }

@@ -1,4 +1,4 @@
-import { IndexKey, TLShape, TLShapeId, toRichText } from 'tldraw'
+import { Box, Editor, IndexKey, TLShape, TLShapeId, toRichText } from 'tldraw'
 import {
 	convertPartialFocusedShapeToTldrawShape,
 	FOCUSED_TO_GEO_TYPES,
@@ -77,6 +77,9 @@ export const CreateActionUtil = registerActionUtil(
 			if (!result.shape) return
 
 			editor.createShape(result.shape)
+
+			// Once the shape is final, keep it from landing on top of what is already drawn
+			if (action.complete) placeClearOfOverlap(editor, result.shape.id)
 
 			// Handle arrow bindings if they exist
 			if (result.bindings) {
@@ -227,4 +230,39 @@ const SHAPE_DEFAULTS: ShapeDefaultsMap = {
 		...SHARED_DEFAULTS,
 		props: {},
 	},
+}
+
+/**
+ * The model places shapes by coordinates and often stacks a paragraph over a
+ * heading or under a pasted image. A new text / box / note that PARTLY
+ * overlaps another shape is moved down below it (repeatedly, until clear).
+ * Deliberate overlaps stay: a label fully inside a box, or a box drawn around
+ * existing shapes. Connectors and pen strokes are never moved or avoided.
+ */
+const PLACEABLE = new Set(['text', 'geo', 'note'])
+const IGNORED = new Set(['arrow', 'line', 'draw', 'highlight', 'frame', 'group'])
+const GAP = 16
+
+export function placeClearOfOverlap(editor: Editor, id: TLShapeId) {
+	const shape = editor.getShape(id)
+	if (!shape || !PLACEABLE.has(shape.type) || shape.parentId !== editor.getCurrentPageId()) return
+	const others = editor
+		.getCurrentPageShapes()
+		.filter((s) => s.id !== id && !IGNORED.has(s.type))
+		.map((s) => editor.getShapePageBounds(s))
+		.filter((b): b is Box => !!b)
+	for (let tries = 0; tries < 25; tries++) {
+		const me = editor.getShapePageBounds(id)
+		if (!me) return
+		const hit = others.find((o) => {
+			const w = Math.min(me.maxX, o.maxX) - Math.max(me.minX, o.minX)
+			const h = Math.min(me.maxY, o.maxY) - Math.max(me.minY, o.minY)
+			if (w <= 2 || h <= 2) return false
+			const inside = (a: Box, b: Box) => a.minX >= b.minX - 2 && a.minY >= b.minY - 2 && a.maxX <= b.maxX + 2 && a.maxY <= b.maxY + 2
+			return !inside(me, o) && !inside(o, me)
+		})
+		if (!hit) return
+		const current = editor.getShape(id)!
+		editor.updateShape({ id, type: current.type, y: current.y + (hit.maxY + GAP - me.minY) })
+	}
 }

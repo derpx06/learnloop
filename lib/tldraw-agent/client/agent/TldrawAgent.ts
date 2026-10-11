@@ -621,14 +621,23 @@ export class TldrawAgent {
 									incompleteDiff = null
 								}
 
-								// Sanitize the agent's action
-								const transformedAction = actionUtil.sanitizeAction(action, helpers)
-								if (!transformedAction) {
+								// Sanitize and apply the agent's action. Model output can be malformed
+								// (a missing field, a shape that is gone): an error thrown inside
+								// editor.run makes tldraw treat the store as corrupted and crash the
+								// whole board, so a bad action is skipped here instead.
+								let transformedAction: ReturnType<typeof actionUtil.sanitizeAction>
+								let acted: ReturnType<typeof this.actions.act>
+								try {
+									transformedAction = actionUtil.sanitizeAction(action, helpers)
+									if (!transformedAction) {
+										return
+									}
+									acted = this.actions.act(transformedAction, helpers)
+								} catch (err) {
+									console.warn(`Skipping malformed agent action "${action._type}":`, err)
 									return
 								}
-
-								// Apply the action to the app and editor
-								const { diff, promise } = this.actions.act(transformedAction, helpers)
+								const { diff, promise } = acted
 
 								if (promise) {
 									actionPromises.push(promise)

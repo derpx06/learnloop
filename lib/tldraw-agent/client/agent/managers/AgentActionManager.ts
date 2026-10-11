@@ -1,4 +1,4 @@
-import { RecordsDiff, structuredClone, TLRecord } from 'tldraw'
+import { RecordsDiff, reverseRecordsDiff, structuredClone, TLRecord } from 'tldraw'
 import { AgentAction } from '../../../shared/types/AgentAction'
 import { ChatHistoryItem } from '../../../shared/types/ChatHistoryItem'
 import { Streaming } from '../../../shared/types/Streaming'
@@ -100,17 +100,23 @@ export class AgentActionManager extends BaseAgentManager {
 
 		let promise: Promise<void> | null = null
 		let diff: RecordsDiff<TLRecord>
+		let failure: unknown = null
 		try {
 			diff = editor.store.extractingChanges(() => {
-				promise = util.applyAction(structuredClone(action), helpers) ?? null
+				try {
+					promise = util.applyAction(structuredClone(action), helpers) ?? null
+				} catch (error) {
+					failure = error ?? new Error('action failed')
+				}
 			})
-		} catch (error) {
-			// always toast the error
-			this.agent.onError(error)
-			promise = null
-			throw error // you may not want to throw in productions
 		} finally {
 			this.agent.setIsActingOnEditor(false)
+		}
+		if (failure) {
+			// undo whatever the action got done before it failed, so a bad action leaves no half-drawn shapes;
+			// the caller skips it (the board keeps working)
+			editor.store.applyDiff(reverseRecordsDiff(diff))
+			throw failure
 		}
 
 		// Add the action to chat history
