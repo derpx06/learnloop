@@ -22,7 +22,19 @@ export function postProcessInteractiveHtml(html: string): string {
     processed = injectKatex(processed);
   }
 
-  return processed;
+  return enableTailwindApply(processed);
+}
+
+/**
+ * Models write Tailwind `@apply` rules in a plain `<style>`, but the Tailwind Play CDN only compiles
+ * `<style type="text/tailwindcss">` — so every such class (`.btn`, `.btn-primary`...) silently does nothing
+ * and buttons render as bare text. Mark those blocks for the CDN when the page loads it.
+ */
+export function enableTailwindApply(html: string): string {
+  if (!/cdn\.tailwindcss\.com/i.test(html)) return html;
+  return html.replace(/<style\b(?![^>]*\btype\s*=)([^>]*)>([\s\S]*?)<\/style>/gi, (whole, attrs: string, css: string) =>
+    /@apply\b/.test(css) ? `<style type="text/tailwindcss"${attrs}>${css}</style>` : whole,
+  );
 }
 
 /**
