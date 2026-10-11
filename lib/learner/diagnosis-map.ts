@@ -135,6 +135,50 @@ export function normalizeAdaptiveQuiz(questions: AdaptiveQuizQuestion[]): Adapti
   });
 }
 
+const words = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
+
+/**
+ * Re-fit a quiz's misconception tags to the map instead of refusing it over a
+ * label: a wrong option tagged with another concept's wrong idea is a labelling
+ * slip, not a bad question. When every tag of a question belongs to one other
+ * concept, the question tests that concept; otherwise a stray tag moves to the
+ * question concept's wrong idea worded most like the option (and its id). What
+ * cannot be fitted (no concept, untagged options) is left for findQuizMapFailure.
+ */
+export function fitQuizToMap(
+  questions: AdaptiveQuizQuestion[],
+  map: DiagnosisMap,
+): AdaptiveQuizQuestion[] {
+  const concepts = new Map(map.concepts.map((c) => [c.id, c]));
+  const ownerOf = new Map(map.concepts.flatMap((c) => c.likelyWrongIdeas.map((i) => [i.id, c.id] as const)));
+  return questions.map((q) => {
+    if (q.type === 'short_answer' || !q.distractors) return q;
+    const correct = correctValues(q);
+    const tags = Object.entries(q.distractors).filter(([v]) => !correct.has(v));
+    const owners = new Set(tags.map(([, id]) => ownerOf.get(id)).filter(Boolean));
+    let conceptId = q.conceptId;
+    if (owners.size === 1 && tags.every(([, id]) => ownerOf.has(id))) {
+      const only = [...owners][0]!;
+      if (!concepts.has(conceptId ?? '') || conceptId !== only) conceptId = only;
+    }
+    const concept = conceptId ? concepts.get(conceptId) : undefined;
+    if (!concept || concept.likelyWrongIdeas.length === 0) return { ...q, conceptId };
+    const own = new Set(concept.likelyWrongIdeas.map((i) => i.id));
+    const label = (v: string) => q.options?.find((o) => o.value.toUpperCase() === v)?.label ?? '';
+    const distractors = Object.fromEntries(
+      Object.entries(q.distractors).map(([v, id]) => {
+        if (own.has(id) || correct.has(v)) return [v, id];
+        const hint = words(`${label(v)} ${id.replace(/-/g, ' ')}`);
+        const best = concept.likelyWrongIdeas
+          .map((i) => ({ i, score: [...words(`${i.belief} ${i.id.replace(/-/g, ' ')}`)].filter((w) => hint.has(w)).length }))
+          .sort((a, b) => b.score - a.score)[0]!.i;
+        return [v, best.id];
+      }),
+    );
+    return { ...q, conceptId, distractors };
+  });
+}
+
 /**
  * Why a generated quiz does not fit its course's map, or null when it does:
  * every question names a real concept, every wrong option of a choice

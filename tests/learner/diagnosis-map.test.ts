@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   diagnosisMapOf,
   findQuizMapFailure,
+  fitQuizToMap,
   normalizeAdaptiveQuiz,
   parseDiagnosisMap,
   type AdaptiveQuizQuestion,
@@ -127,5 +128,48 @@ describe('findQuizMapFailure', () => {
         map,
       ),
     ).toBeNull();
+  });
+});
+
+describe('fitQuizToMap', () => {
+  const orbitMap = parseDiagnosisMap({
+    concepts: [
+      { id: 'moon-is-falling', label: 'The Moon is falling', likelyWrongIdeas: [
+        { id: 'orbit-is-balance-of-forces', belief: 'Thinks gravity and a centrifugal force cancel so nothing pulls the Moon.' },
+        { id: 'no-gravity-in-space', belief: 'Thinks there is no gravity in space.' },
+      ] },
+      { id: 'sideways-motion', label: 'Sideways speed makes it miss', likelyWrongIdeas: [
+        { id: 'moon-too-far-for-gravity', belief: 'Thinks the Moon is too far away for gravity to reach it.' },
+        { id: 'moon-stays-up-by-itself', belief: 'Thinks the Moon just floats with nothing holding it.' },
+      ] },
+    ],
+  })!;
+  const q = (over: Partial<AdaptiveQuizQuestion>): AdaptiveQuizQuestion => ({
+    id: 'q1', type: 'single', question: 'Why does the Moon not hit Earth?',
+    options: [
+      { value: 'A', label: 'It moves sideways fast enough to keep missing' },
+      { value: 'B', label: 'Gravity is too weak that far away' },
+      { value: 'C', label: 'There is no gravity in space' },
+    ],
+    answer: ['A'], ...over,
+  });
+
+  it('re-points a stray tag to the closest wrong idea of the question concept (the real moon failure)', () => {
+    const fitted = fitQuizToMap([q({ conceptId: 'moon-is-falling', distractors: { B: 'moon-too-far-for-gravity', C: 'no-gravity-in-space' } })], orbitMap);
+    expect(fitted[0]!.conceptId).toBe('moon-is-falling');
+    expect(fitted[0]!.distractors!.C).toBe('no-gravity-in-space');
+    expect(orbitMap.concepts[0]!.likelyWrongIdeas.map((i) => i.id)).toContain(fitted[0]!.distractors!.B);
+    expect(findQuizMapFailure(fitted, orbitMap)).toBeNull();
+  });
+
+  it('moves a question to the concept all its tags belong to', () => {
+    const fitted = fitQuizToMap([q({ conceptId: 'moon-is-falling', distractors: { B: 'moon-too-far-for-gravity', C: 'moon-stays-up-by-itself' } })], orbitMap);
+    expect(fitted[0]!.conceptId).toBe('sideways-motion');
+    expect(findQuizMapFailure(fitted, orbitMap)).toBeNull();
+  });
+
+  it('still leaves real defects to be refused', () => {
+    const fitted = fitQuizToMap([q({ conceptId: 'nonsense', distractors: { B: 'made-up' } })], orbitMap);
+    expect(findQuizMapFailure(fitted, orbitMap)).not.toBeNull();
   });
 });

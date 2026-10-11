@@ -24,6 +24,7 @@ import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { sortDocumentImagesForVision } from '@/lib/document/bundle';
 import {
   findQuizMapFailure,
+  fitQuizToMap,
   normalizeAdaptiveQuiz,
   renderDiagnosisMap,
   type AdaptiveQuizQuestion,
@@ -341,7 +342,11 @@ export async function generateSceneContent(
   // A quiz of a course with a diagnosis map must fit it: a quiz that does
   // not is refused, and the route retry generates it again.
   if (input.diagnosisMap && effectiveOutline.type === 'quiz' && 'questions' in content) {
-    const questions = normalizeAdaptiveQuiz(content.questions as AdaptiveQuizQuestion[]);
+    // tags pointing at another concept's wrong idea are re-fitted, not refused
+    const questions = fitQuizToMap(
+      normalizeAdaptiveQuiz(content.questions as AdaptiveQuizQuestion[]),
+      input.diagnosisMap,
+    );
     const failure = findQuizMapFailure(questions, input.diagnosisMap);
     if (failure) {
       log.warn(`Quiz does not fit the diagnosis map: ${failure}`);
