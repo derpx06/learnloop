@@ -2545,5 +2545,18 @@
     "notesLoadFailed": "Could not load your notes.",
     "noteSaveFailed": "Could not save that. Try again.",
     "retakesIgnored": "{{n}} quick retakes not counted (a retake counts once a day has passed)."
+  },
+  "sidebar": {
+    "title": "Menu",
+    "close": "Close menu",
+    "open": "Open menu",
+    "profile": "Profile",
+    "appearance": "Appearance",
+    "language": "Language",
+    "courses": "Your courses",
+    "public": "Public",
+    "private": "Private",
+    "noPublic": "No published courses yet. Publish one from your library to share it.",
+    "noPrivate": "No private courses yet. Create one from the box on the right."
   }
 }
