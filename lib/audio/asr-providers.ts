@@ -8,6 +8,7 @@
  * - OpenAI Whisper: https://platform.openai.com/docs/guides/speech-to-text
  * - Browser Native: Web Speech API (https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API)
  * - Qwen ASR: https://bailian.console.aliyun.com/
+ * - ElevenLabs Scribe: https://elevenlabs.io/docs/api-reference/speech-to-text/convert
  *
  * HOW TO ADD A NEW PROVIDER:
  *
@@ -193,6 +194,9 @@ export async function transcribeAudio(
     case 'funasr-asr':
       return await transcribeWavOpenAICompatibleASR(config, audioBuffer, 'funasr-asr', 'FunASR');
 
+    case 'elevenlabs-asr':
+      return await transcribeElevenLabsASR(config, audioBuffer);
+
     case 'lemonade-asr':
       return await transcribeWavOpenAICompatibleASR(
         config,
@@ -260,6 +264,48 @@ async function transcribeWavOpenAICompatibleASR(
 
   const data = await response.json();
   return { text: typeof data.text === 'string' ? data.text : '' };
+}
+
+/**
+ * ElevenLabs Scribe speech-to-text: one multipart upload, the transcript in
+ * the response. https://elevenlabs.io/docs/api-reference/speech-to-text/convert
+ */
+async function transcribeElevenLabsASR(
+  config: ASRModelConfig,
+  audioBuffer: Buffer | Blob,
+): Promise<ASRTranscriptionResult> {
+  const baseUrl = (config.baseUrl || ASR_PROVIDERS['elevenlabs-asr'].defaultBaseUrl || '').replace(
+    /\/$/,
+    '',
+  );
+  const audioBlob = await toAudioBlob(audioBuffer);
+
+  const formData = new FormData();
+  formData.set('file', audioBlob, 'audio.webm');
+  formData.set('model_id', config.modelId || ASR_PROVIDERS['elevenlabs-asr'].defaultModelId);
+  // Speech only: no "(laughter)"-style audio event tags in the transcript.
+  formData.set('tag_audio_events', 'false');
+  if (config.language && config.language !== 'auto') {
+    formData.set('language_code', config.language);
+  }
+
+  const response = await audioProviderFetch(
+    `${baseUrl}/speech-to-text`,
+    {
+      method: 'POST',
+      headers: { 'xi-api-key': config.apiKey! },
+      body: formData,
+    },
+    audioEndpointPolicy(config),
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`ElevenLabs ASR API error: ${errorText || response.statusText}`);
+  }
+
+  const data = await response.json();
+  return { text: typeof data.text === 'string' ? data.text.trim() : '' };
 }
 
 async function toAudioBlob(audioBuffer: Buffer | Blob): Promise<Blob> {

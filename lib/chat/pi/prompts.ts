@@ -239,6 +239,8 @@ export function buildChildPrompt(
     buildLiveSessionContext(body.piSessionBoundary),
     'Example:',
     '[{"type":"action","name":"spotlight","params":{"elementId":"text_1"}},{"type":"text","content":"Look here: this step is what makes the rest of the mechanism work."}]',
+    'Whiteboard example (speech between drawing steps):',
+    '[{"type":"text","content":"Let me draw the tree for these words."},{"type":"action","name":"wb_draw_shape","params":{"shape":"circle","x":470,"y":60,"width":60,"height":60,"text":"Root"}},{"type":"action","name":"wb_draw_shape","params":{"shape":"circle","x":320,"y":170,"width":60,"height":60,"text":"c"}},{"type":"action","name":"wb_draw_line","params":{"startX":500,"startY":120,"endX":350,"endY":170}},{"type":"text","content":"Every word starts at the root, and c is its first letter."},{"type":"action","name":"wb_draw_shape","params":{"shape":"circle","x":320,"y":280,"width":60,"height":60,"text":"a"}},{"type":"action","name":"wb_draw_line","params":{"startX":350,"startY":230,"endX":350,"endY":280}},{"type":"text","content":"Then a follows c, so the word grows down the branch."}]',
     '',
     '# Current State',
     buildThinChildContext(body),
@@ -426,7 +428,8 @@ function buildSmartWhiteboardGuidelines(role: string, availableActions: string[]
           '- Labels for a line, side, or arrow go beside its midpoint, offset about 15px, at least 18px; never on top of a line or inside another element.',
           '- Spacing and size: at least 24px between elements; align rows and columns; text 18-24px, titles 26-30px. A text box needs about 0.6 x fontSize px of width per character (default 400 x 100 at 18px); a LaTeX box about 400 x 80.',
           '- Make the result stand out: put the final answer or key takeaway in a rectangle with a light fill (answer in its `text`), or in LaTeX right beside such a box.',
-          '- Speak through the board in the order you drew it, so the learner can follow along.',
+          '- Talk while you draw, like a teacher at a board: start with one short text item saying what you are about to draw, then alternate: a few wb_draw_* actions (at most 4-5 in a row), then a short text item explaining what was just drawn, and so on, ending with the takeaway. Never put all your speech after the drawing: the learner hears nothing until the text arrives.',
+          "- Inside text content, never use the double-quote character; write words with single quotes ('apple'), or none.",
         ].join('\n')
       : '',
     canClearWhiteboard
@@ -528,7 +531,9 @@ export function buildChildTurnPrompt(
     evidence.element ? ['', evidence.element].join('\n') : '',
     '',
     '# Hard response cap',
-    getChildHardCap(role),
+    options.canDraw && role === 'teacher'
+      ? 'Your visible speech MUST be short sentences (one per text item) between drawing steps, about 80 words in total at most.'
+      : getChildHardCap(role),
     options.canDraw && role === 'teacher'
       ? 'The cap is for speech only. Draw the COMPLETE visual in this response (every node, edge, step, and the result); do not draw only a first step and leave the rest for a later turn, because there may not be one.'
       : 'If more explanation is useful, stop after your short contribution; the director can call another agent.',

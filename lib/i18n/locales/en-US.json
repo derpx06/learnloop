@@ -2204,7 +2204,8 @@
         "unconfirmed": "The server did not confirm that it was imported."
       }
     },
-    "serverConfiguredAddOwn": "To use your own credentials, add a separate provider."
+    "serverConfiguredAddOwn": "To use your own credentials, add a separate provider.",
+    "providerElevenLabsASR": "ElevenLabs Scribe (speech-to-text)"
   },
   "workspace": {
     "untitledCourse": "Untitled course",

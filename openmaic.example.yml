@@ -53,6 +53,15 @@ providers:
   #   preset: glm-image
   #   apiKey: ${IMAGE_GLM_API_KEY}
 
+  # ElevenLabs voices (text to speech) and Scribe speech-to-text for every
+  # voice input: two providers, one key.
+  # elevenlabs:
+  #   preset: elevenlabs-tts
+  #   apiKey: ${ELEVENLABS_API_KEY}
+  # elevenlabs-stt:
+  #   preset: elevenlabs-asr
+  #   apiKey: ${ELEVENLABS_API_KEY}
+
   # A token plan covers several capabilities with one key: chat, images,
   # video, text to speech and web search for MiniMax.
   # minimax:
@@ -99,6 +108,7 @@ slots:
   # webSearch: tavily
   # image: openai-image:gpt-image-2
   # tts: minimax:speech-2.8-turbo
+  # asr: elevenlabs-stt
 
   # null turns a capability off by default; users may still turn it on
   # unless lock names it.

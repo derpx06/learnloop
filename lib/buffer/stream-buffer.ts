@@ -541,6 +541,12 @@ export class StreamBuffer {
 
     switch (item.kind) {
       case 'text': {
+        // Before starting a new sentence, let the previous one finish speaking
+        // (it may still be playing while the drawing that followed it ran).
+        if (this.charCursor === 0) {
+          const hold = this.cb.shouldHoldAfterReveal?.();
+          if (hold && (typeof hold !== 'object' || hold.holding)) return;
+        }
         // Advance character cursor
         this.charCursor = Math.min(this.charCursor + this.charsPerTick, item.text.length);
         const revealed = item.text.slice(0, this.charCursor);
@@ -562,6 +568,15 @@ export class StreamBuffer {
         if (isComplete) {
           this.readIndex++;
           this.charCursor = 0;
+
+          // Talk while drawing: whiteboard actions right after a sentence run
+          // while it is spoken. The wait for the audio moves to the next
+          // sentence instead (see the hold at the start of a text item).
+          const nextItem = this.items[this.readIndex];
+          if (nextItem?.kind === 'action' && nextItem.actionName?.startsWith('wb_')) {
+            this.advanceNonText();
+            break;
+          }
 
           // Fixed pause after text finishes — gives the reader a breathing gap
           // before the next action or agent turn fires.

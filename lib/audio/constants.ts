@@ -1632,6 +1632,45 @@ export const ASR_PROVIDERS: Record<BuiltInASRProviderId, ASRProviderConfig> = {
     supportedLanguages: CUSTOM_ASR_DEFAULT_LANGUAGES,
     supportedFormats: ['wav'],
   },
+
+  'elevenlabs-asr': {
+    id: 'elevenlabs-asr',
+    name: 'ElevenLabs Scribe',
+    requiresApiKey: true,
+    defaultBaseUrl: 'https://api.elevenlabs.io/v1',
+    icon: '/logos/elevenlabs.svg',
+    models: [
+      { id: 'scribe_v2', name: 'Scribe v2' },
+      { id: 'scribe_v1', name: 'Scribe v1' },
+    ],
+    defaultModelId: 'scribe_v2',
+    // Scribe detects the language itself and takes an ISO 639 code when given one.
+    supportedLanguages: [
+      'auto',
+      'en',
+      'hi',
+      'zh',
+      'ja',
+      'ko',
+      'es',
+      'fr',
+      'de',
+      'ru',
+      'ar',
+      'pt',
+      'it',
+      'bn',
+      'ta',
+      'te',
+      'mr',
+      'gu',
+      'kn',
+      'ml',
+      'pa',
+      'ur',
+    ],
+    supportedFormats: ['webm', 'mp3', 'wav', 'ogg', 'm4a', 'flac'],
+  },
 };
 
 /**

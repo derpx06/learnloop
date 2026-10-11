@@ -2203,7 +2203,8 @@
         "unconfirmed": "सर्वर ने पुष्टि नहीं की कि यह इम्पोर्ट हुआ।"
       }
     },
-    "serverConfiguredAddOwn": "अपनी क्रेडेंशियल उपयोग करने के लिए एक अलग प्रदाता जोड़ें।"
+    "serverConfiguredAddOwn": "अपनी क्रेडेंशियल उपयोग करने के लिए एक अलग प्रदाता जोड़ें।",
+    "providerElevenLabsASR": "ElevenLabs Scribe (वाक्-से-पाठ)"
   },
   "workspace": {
     "untitledCourse": "बिना शीर्षक का कोर्स",
