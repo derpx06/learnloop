@@ -95,11 +95,9 @@ async function recomputeProfile(ownerId: string, store: LearnerStore): Promise<L
   return profile;
 }
 
-const standingOf = (profile: LearnerProfile, courseId: string, id: string | null) =>
-  id
-    ? (profile.misconceptions.find((m) => m.courseId === courseId && m.misconceptionId === id)
-        ?.status ?? null)
-    : null;
+// Misunderstandings are keyed by id across courses (profile.ts), so the course is not needed.
+const standingOf = (profile: LearnerProfile, _courseId: string, id: string | null) =>
+  id ? (profile.misconceptions.find((m) => m.misconceptionId === id)?.status ?? null) : null;
 
 export async function submitQuiz(
   ownerId: string,

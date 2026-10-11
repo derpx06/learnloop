@@ -7,7 +7,8 @@ import { attachInteractiveState } from '@/lib/chat/pi/interactive-state-evidence
  * route together with the corresponding client path for legacy rollback.
  */
 
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
+import { briefForOwner, lastUserText, rememberFromChat } from '@/lib/learner/server';
 import { isProviderKeyRequired } from '@/lib/ai/providers';
 import {
   isCoursewareReferenceEnabled,
@@ -258,6 +259,18 @@ async function chat(req: NextRequest, principal: OwnerPrincipal): Promise<Respon
       const message = error instanceof Error ? error.message : 'Invalid Web Search configuration';
       return apiError('INVALID_REQUEST', 400, message);
     }
+
+    // What the learner model knows of this student, computed here from their
+    // recorded answers and notes (a client's value is replaced); and, once the
+    // reply is out, what they said about themselves in this message.
+    body.userProfile = {
+      ...body.userProfile,
+      learnerBrief:
+        (await briefForOwner(principal.ownerId, body.storeState.stage?.name || undefined)) ??
+        undefined,
+    };
+    const studentText = lastUserText(body.messages);
+    if (studentText) after(() => rememberFromChat(req, body, principal.ownerId, studentText));
 
     log.info(
       `Pi request agents=${body.config.agentIds.join(', ')} messages=${body.messages.length} maxAgentTurns=${maxAgentTurns}`,

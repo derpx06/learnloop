@@ -318,6 +318,7 @@
     "stopListening": "रिकॉर्डिंग रोकें"
   },
   "stage": {
+    "mascot": "मैस्कॉट",
     "currentScene": "मौजूदा दृश्य",
     "generating": "बनाया जा रहा है...",
     "paused": "रुका हुआ",
@@ -776,7 +777,8 @@
     "restore": "बहाल करें",
     "noHistory": "अभी कोई इतिहास नहीं",
     "restored": "व्हाइटबोर्ड बहाल हुआ",
-    "elementCount": "{{count}} तत्व"
+    "elementCount": "{{count}} तत्व",
+    "mascotThinking": "मुझे सोचने दीजिए…"
   },
   "quiz": {
     "title": "क्विज़",

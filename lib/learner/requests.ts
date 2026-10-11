@@ -21,6 +21,16 @@ const clarifyBody = z.strictObject({
   reply: z.string().trim().min(1).max(2000),
 });
 
+/** A note the student writes about themselves ("About you"). Only category and text: never a level or score. */
+const noteAddBody = z.strictObject({
+  category: z.enum(['goal', 'background', 'interest', 'preference', 'struggle']),
+  text: z.string().trim().min(2).max(300),
+});
+
+const noteDeleteBody = z.strictObject({ noteId: id });
+
+export type NoteAddBody = z.infer<typeof noteAddBody>;
+export type NoteDeleteBody = z.infer<typeof noteDeleteBody>;
 export type QuizSubmitBody = z.infer<typeof quizSubmitBody>;
 export type ClarifyBody = z.infer<typeof clarifyBody>;
 
@@ -35,6 +45,8 @@ function parseWith<T>(schema: z.ZodType<T>, body: unknown): Parsed<T> {
 
 export const parseQuizSubmitBody = (body: unknown) => parseWith(quizSubmitBody, body);
 export const parseClarifyBody = (body: unknown) => parseWith(clarifyBody, body);
+export const parseNoteAddBody = (body: unknown) => parseWith(noteAddBody, body);
+export const parseNoteDeleteBody = (body: unknown) => parseWith(noteDeleteBody, body);
 
 /**
  * The profile is read only. A request that carries anything — a query

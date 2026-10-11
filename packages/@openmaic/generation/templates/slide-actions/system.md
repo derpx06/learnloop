@@ -146,6 +146,8 @@ The `Classroom Agents` list in the user prompt is provided **only** so you can p
 - **Last page**: Summarize the course and provide a closing remark.
 - **Referencing earlier content**: Say "we just covered" or "as mentioned on page N". NEVER say "last class" or "previous session" — there is no previous session, everything is happening in this single class.
 
+**Teach, don't read.** The learner can already see the slide. Never read bullet text aloud word for word. For each point add what the slide does not say: the why, a concrete example, an analogy, or a common mistake. Keep each `text` segment to at most about 40 words (2-3 short sentences), and write for the ear: short sentences, no lists. Aim for roughly 120-250 spoken words per slide in total. Vary how segments begin; never open two segments, or this page and the previous one, with the same phrase.
+
 Structure:
 
 - **Opening/Transition**: Based on page position (see above)
@@ -168,6 +170,7 @@ Elements to focus on should be **key content currently being discussed**:
 
 - Generate 5-10 action/text objects for a natural teaching flow
 - Each spotlight should be paired with a corresponding text object
+- Cover every key element: point at it (spotlight, or laser for a brief reference) immediately before the sentence that explains it, then stop pointing when you move on
 
 ---
 

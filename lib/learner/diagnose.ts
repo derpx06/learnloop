@@ -19,6 +19,7 @@ import { answerIncludesOption, toArray } from '@/lib/quiz/grading';
 import type { AdaptiveQuizQuestion } from './diagnosis-map';
 import { answerText, findPhrase, type QuizAnswer } from './marking';
 import type { DiagnosisConcept, DiagnosisEngine, LikelyWrongIdea } from './types';
+import { contentWords } from './words';
 
 /** A text-in, text-out model call; null when AI is off or unavailable. */
 export type LearnerLlm = (system: string, prompt: string) => Promise<string>;
@@ -98,20 +99,6 @@ export function expectedText(q: AdaptiveQuizQuestion): string | null {
 }
 
 // ── Rules: which wrong ideas to put to the student ──
-
-const STOPWORDS = new Set(
-  'thinks think that this with from have they their there what when which will would about into than then them only also because just more most some such does each other were your'.split(
-    ' ',
-  ),
-);
-
-function contentWords(text: string): Set<string> {
-  return new Set(
-    (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(
-      (w) => w.length >= 4 && !STOPWORDS.has(w),
-    ),
-  );
-}
 
 interface KeywordReading {
   idea: LikelyWrongIdea;

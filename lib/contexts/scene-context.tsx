@@ -167,6 +167,11 @@ export function useSceneData<T = unknown>(): SceneContextValue<T> {
  *   content => content.Canvas.background
  * );
  */
+/** Whether a SceneProvider is above: for renderers that also run outside one. */
+export function useHasSceneProvider(): boolean {
+  return useContext(SceneContext) !== null;
+}
+
 export function useSceneSelector<T = unknown, R = unknown>(selector: (data: T) => R): R {
   const context = useContext(SceneContext);
   if (!context) {

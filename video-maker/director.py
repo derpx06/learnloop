@@ -8,9 +8,10 @@ Pipeline (each stage is a separate LLM call or a deterministic check, so failure
   5. revise    at most ONE targeted rewrite from the lint + critique findings, kept only if it is not worse; then
                a per-scene repair for broken layout data, then safe fallbacks. About 4 LLM calls per video.
 """
-import json, os
+import json, os, re, time, inspect
 
-LAYOUTS = ["definition", "flow", "diagram", "steps", "timeline", "table", "compare", "bignumber", "bars", "layers", "code", "tokens", "quote", "recap", "bullets"]
+LAYOUTS = ["definition", "flow", "diagram", "steps", "timeline", "table", "compare", "bignumber", "bars", "layers", "code", "tokens", "quote", "recap", "bullets",
+           "venn", "pie", "equation", "mythfact", "quiz", "analogy", "spectrum", "linechart", "branch", "cards"]
 MOODS = ["happy", "curious", "excited", "calm"]
 # the mascot's poses come from the installed sprites, so a new GIF is picked up automatically
 try: POSES = list(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "mascot", "index.json"))))
@@ -40,8 +41,22 @@ SPEC = {
     "quote": '"quote": one memorable line, max 8 words',
     "recap": '"takeaways": exactly 3 short sentences, max 6 words each',
     "bullets": '"bullets": 2-3 parallel facts, max 4 words each',
+    "venn": '"sets": 2-3 labels (max 2 words each), "overlap": what they share (max 3 words), optional "notes": one 1-3 word note per set about what only it has',
+    "pie": '"prompt": chart title (3-6 words), "slices": 2-5 objects {"label": max 2 words, "p": number} (shares of one whole, ideally summing to 100)',
+    "equation": '"terms": 2-4 objects {"t": a term or symbol (max 2 words), "note": what it means (max 3 words)}, "ops": the operators between terms, e.g. ["=", "×"] (one fewer than terms), optional "highlight": index of the key term',
+    "mythfact": '"myth": a common wrong belief (max 10 words), "fact": the truth (max 10 words)',
+    "quiz": '"question": max 9 words, "options": 3 short answers (max 5 words each), "answer": 0-based index of the right one. The narration asks the question and ends with "pause and guess" (the answer is circled on screen after a short pause); the NEXT scene\'s narration opens by confirming it',
+    "analogy": '"a": the new idea (max 3 words), "b": a familiar everyday thing it is like (max 3 words), "because": why they match (max 9 words)',
+    "spectrum": '"low": left end label (max 2 words), "high": right end label (max 2 words), "marks": 2-5 objects {"label": max 2 words, "at": 0-1 position}',
+    "linechart": '"prompt": chart title (3-6 words), "points": 3-7 objects {"x": time label (max 2 words), "y": number, "label": optional short value text like "2B"}, "note": 2-4 words about the trend',
+    "branch": '"question": a yes/no decision (max 6 words), "yes": what happens if yes (max 5 words), "no": what happens if no (max 5 words)',
+    "cards": '"cards": 2-4 objects {"title": max 3 words, "text": max 8 words}',
 }
 CHOOSE = """The video is a hand-drawn sketchnote explainer on a plain black canvas. Choose each scene's visual from what the idea IS (show, don't tell):
+ analogy = a new idea next to a familiar thing (great early, to make it click) | venn = what two or three things share and where they differ
+ pie = parts of one whole | linechart = a trend or growth over time | equation = a formula or rule with named parts
+ mythfact = correct a common misconception | quiz = check understanding mid-video (the viewer guesses, then the answer is circled)
+ spectrum = things placed on a scale (slow..fast, simple..complex) | branch = a yes/no decision and its two outcomes | cards = 2-4 parallel ideas, each with a short explanation
  definition = introduces a term (term, plain meaning, example) | flow = a process with 3-4 stages and what moves between them
  diagram = parts around a hub, or a loop/cycle | steps = a procedure the viewer could follow | timeline = things in time order
  table = several things compared on several attributes (ticks and crosses) | compare = two things side by side
@@ -55,16 +70,24 @@ MASCOT = """The presenter is a pixel-art tutor (a bearded man with glasses) who 
    hook -> surprised or happy; a question -> listen or thinking; naming something on screen -> point_right/left/up/down AT THE MOMENT it is named; code or steps -> write;
    an insight -> idea; a pitfall -> worried; success -> thumbs_up; the finale -> cheer then thumbs_up. Do not repeat the same pose twice in a row.
  Poses: """ + "; ".join(f"{k} = {POSE_HELP.get(k, k)}" for k in POSES) + """.
- Make him feel alive: change pose when the topic of the sentence changes, and keep him on one side within a scene (change sides only to avoid covering the drawing)."""
+ Make him feel alive: change pose when the topic of the sentence changes. He walks: switching "side" between scenes makes him stroll across the screen during the transition, so switch sides
+ at least once or twice per video (keep one side within a scene), and when he points at the drawing he takes a step towards it."""
 
-STYLE = """Professional explainer rules:
+STYLE = """Professional explainer rules (think Kurzgesagt, 3Blue1Brown, TED-Ed):
  - Scene 1 is a HOOK: open with a question or a surprising fact in the first sentence. No "Hello" or "Welcome".
  - ONE idea per scene. Concrete example BEFORE the abstract rule. Use one analogy that stays consistent across scenes.
  - Narration names what the viewer sees ("see the box...", "notice the three steps") so voice and visuals lock together.
  - Plain words for a 12 year old, contractions, active voice, no filler, no emojis, no markdown.
+ - Voice of the tutor: a kind, cheerful friend sitting next to the learner. Warm and encouraging ("let's", "you've got this"), never stern, bossy or sarcastic.
  - Teach visually: label every element, show comparisons as a table, show relationships as a diagram, show change as a flow or chart.
  - "accent": ONE word copied from the title that carries the point (it is drawn in orange).
- - The last scene is a recap with three takeaways, ending on a confident closing line.
+ - Write for the EAR: it is spoken by a warm narrator. Talk to "you". Mix short punchy sentences with longer ones. Questions pull the viewer in.
+ - Every scene after the first opens with a bridge from the last one ("So...", "But here's the catch:", "Now picture...", "That's why...") so it plays as ONE story, not a list of slides.
+ - Build a curiosity gap: the hook raises a question that later scenes answer; pay it off explicitly.
+ - Use specific numbers, names and everyday comparisons instead of vague words ("a lot", "very", "things"). Never say "in this video" or "let's dive in".
+ - Narration and visuals do different jobs: the screen shows the labels, the voice explains WHY. Do not read the on-screen text aloud word for word.
+ - When there are 4+ scenes, include one interaction scene (quiz or mythfact) before the recap.
+ - The last scene is a recap with three takeaways that calls back to the hook, ending on a confident closing line.
  - "keywords": 1-3 words copied EXACTLY from the narration, in the order the matching visual appears."""
 
 
@@ -78,7 +101,10 @@ def complete(s):
           "compare": need(s, "left", "right"), "steps": need(s, "steps"), "tokens": need(s, "tokens"),
           "bars": need(s, "prompt", "options"), "quote": need(s, "quote"), "code": need(s, "code"),
           "definition": need(s, "term", "meaning"), "recap": need(s, "takeaways"), "diagram": need(s, "nodes"), "timeline": need(s, "events"),
-          "table": need(s, "columns", "rows"), "layers": need(s, "layers")}.get(L, False)
+          "table": need(s, "columns", "rows"), "layers": need(s, "layers"),
+          "venn": need(s, "sets", "overlap"), "pie": need(s, "slices"), "equation": need(s, "terms"), "mythfact": need(s, "myth", "fact"),
+          "quiz": need(s, "question", "options"), "analogy": need(s, "a", "b"), "spectrum": need(s, "low", "high", "marks"),
+          "linechart": need(s, "points"), "branch": need(s, "question", "yes", "no"), "cards": need(s, "cards")}.get(L, False)
     if not ok: return False
     if L == "compare": return all(isinstance(s[k], dict) and s[k].get("title") and s[k].get("items") for k in ("left", "right"))
     if L == "bars": return all(isinstance(o, dict) and "word" in o and "p" in o for o in s["options"])
@@ -89,6 +115,13 @@ def complete(s):
     if L == "table":
         c = s["columns"]; return isinstance(c, list) and 2 <= len(c) <= 3 and 1 <= len(s["rows"]) <= 5 and all(isinstance(r, list) and len(r) == len(c) + 1 for r in s["rows"])
     if L in ("steps", "recap"): return 2 <= len(s["steps" if L == "steps" else "takeaways"]) <= 5
+    if L == "venn": return 2 <= len(s["sets"]) <= 3
+    if L == "pie": return 2 <= len(s["slices"]) <= 5 and all(isinstance(o, dict) and o.get("label") and o.get("p", 0) > 0 for o in s["slices"])
+    if L == "equation": return 2 <= len(s["terms"]) <= 4 and all(isinstance(t, dict) and t.get("t") for t in s["terms"])
+    if L == "quiz": return 2 <= len(s["options"]) <= 4 and 0 <= s.get("answer", 0) < len(s["options"])
+    if L == "spectrum": return 2 <= len(s["marks"]) <= 5 and all(isinstance(m, dict) and m.get("label") for m in s["marks"])
+    if L == "linechart": return 3 <= len(s["points"]) <= 8 and all(isinstance(p, dict) and "x" in p and isinstance(p.get("y"), (int, float)) for p in s["points"])
+    if L == "cards": return 2 <= len(s["cards"]) <= 4 and all(isinstance(c, dict) and c.get("title") for c in s["cards"])
     return True
 
 
@@ -109,6 +142,23 @@ def norm(s):
             if isinstance(o, dict):
                 try: o["p"] = float(o["p"])
                 except (TypeError, ValueError): o["p"] = 0
+    num = lambda v: float(re.sub(r"[^0-9.\-]", "", str(v)) or 0)
+    for k, f in (("slices", "p"), ("points", "y"), ("marks", "at")):
+        for o in s.get(k) if isinstance(s.get(k), list) else []:
+            if isinstance(o, dict) and f in o:
+                try: o[f] = float(o[f])
+                except (TypeError, ValueError): o[f] = num(o[f])
+    for k in ("sets", "notes", "options"):
+        if isinstance(s.get(k), list): s[k] = [txt(x) for x in s[k]][:5]
+    if L == "quiz":
+        a = s.get("answer", 0)
+        if isinstance(a, str) and not a.strip().isdigit():
+            a = "ABCD".index(a.strip()[:1].upper()) if a.strip()[:1].upper() in "ABCD" and len(a.strip()) == 1 else next((k for k, o in enumerate(s.get("options") or []) if o.lower() == a.lower()), 0)
+        try: s["answer"] = int(a)
+        except (TypeError, ValueError): s["answer"] = 0
+    if L == "equation" and isinstance(s.get("terms"), list):
+        s["terms"] = [t if isinstance(t, dict) else {"t": str(t)} for t in s["terms"]]
+        s["ops"] = [str(o) for o in s.get("ops") or []]
     if L == "table" and isinstance(s.get("rows"), list):
         cols = s.get("columns") if isinstance(s.get("columns"), list) else []
         rows = []
@@ -123,18 +173,29 @@ def norm(s):
     if s.get("layout") not in SPEC:                       # the writer invented a layout name: infer a real one from the data it gave
         s["layout"] = ("definition" if s.get("term") else "quote" if s.get("quote") else "recap" if s.get("takeaways") else "table" if s.get("columns")
                        else "diagram" if s.get("center") else "flow" if s.get("nodes") else "steps" if s.get("steps") else "layers" if s.get("layers")
-                       else "bignumber" if s.get("value") else "bars" if s.get("options") else "code" if s.get("code") else s.get("layout"))
+                       else "bignumber" if s.get("value") else "quiz" if s.get("question") and s.get("options") else "bars" if s.get("options") else "code" if s.get("code")
+                       else "mythfact" if s.get("myth") else "venn" if s.get("sets") else "pie" if s.get("slices") else "equation" if s.get("terms")
+                       else "analogy" if s.get("a") and s.get("b") else "linechart" if s.get("points") else "spectrum" if s.get("marks") else "cards" if s.get("cards") else s.get("layout"))
     s["side"] = "right" if s.get("side") == "right" else "left"
     beats = []
     for b in s.get("beats") or []:
         try: at, pose = float(b["at"]), str(b["pose"])
         except (KeyError, TypeError, ValueError): continue
+        if pose == ("point_left" if s["side"] == "left" else "point_right"):    # pointing off-screen, away from the drawing
+            pose = "point_right" if s["side"] == "left" else "point_left"
         if pose in POSES: beats.append({"at": max(0.0, min(0.95, at)), "pose": pose})
     beats.sort(key=lambda b: b["at"])
     if beats: beats[0]["at"] = 0.0
     s["beats"] = [b for k, b in enumerate(beats) if not k or b["pose"] != beats[k - 1]["pose"]]
     s["mood"] = s.get("mood") if s.get("mood") in MOODS else "happy"
     s["icon"] = s.get("icon") if s.get("icon") in ICONS else "spark"
+    def plain(v):                                          # the LLM sometimes adds *emphasis*: it would be shown and spoken
+        if isinstance(v, str): return v.replace("*", "")
+        if isinstance(v, list): return [plain(x) for x in v]
+        if isinstance(v, dict): return {k: plain(x) for k, x in v.items()}
+        return v
+    for k in list(s):
+        if k != "code": s[k] = plain(s[k])
     s["title"] = str(s.get("title") or "").strip()
     s["narration"] = str(s.get("narration") or "").strip()
     return s
@@ -146,9 +207,13 @@ class Director:
         self.report = {"plan": None, "rounds": []}
 
     # ---- LLM plumbing -------------------------------------------------------------------------------------
-    def _json(self, prompt):
+    def _json(self, prompt, thinking=None):
+        cfg = {"response_mime_type": "application/json"}
+        if thinking is not None: cfg["thinking_config"] = {"thinking_budget": thinking}
         for _ in range(3):                                   # Gemini occasionally returns broken JSON
-            r = self.c.models.generate_content(model="gemini-2.5-flash", contents=prompt, config={"response_mime_type": "application/json"})
+            t = time.time()
+            r = self.c.models.generate_content(model="gemini-2.5-flash", contents=prompt, config=cfg)
+            self.log(f"  [{inspect.stack()[1].function}] {time.time() - t:.1f}s")
             try: return json.loads(r.text)
             except json.JSONDecodeError: self.log("bad JSON from Gemini, retrying")
         raise SystemExit("Gemini kept returning bad JSON")
@@ -159,7 +224,7 @@ class Director:
 
     # ---- 1. plan ------------------------------------------------------------------------------------------
     def plan(self):
-        p = self._json(f'''You are the director of a {self.seconds:.0f}-second explainer video starring Neo, a friendly robot teacher.
+        p = self._json(f'''You are the director of a {self.seconds:.0f}-second explainer video starring Ben, a friendly pixel-art tutor.
 {self._ctx()}
 {CHOOSE}
 {STYLE}
@@ -175,7 +240,7 @@ Exactly {self.n} scenes. First beat = hook, last = recap with layout "recap". No
     def write(self, plan, speed=1.0):
         w = self.budget(speed)
         schema = "\n".join(f"  {k}: {v}" for k, v in SPEC.items())
-        scenes = self._json(f'''You are the director of a {self.seconds:.0f}-second explainer video starring Neo, a friendly robot teacher.
+        scenes = self._json(f'''You are the director of a {self.seconds:.0f}-second explainer video starring Ben, a friendly pixel-art tutor.
 {self._ctx()}
 {STYLE}
 {MASCOT}
@@ -184,7 +249,7 @@ STORYBOARD (follow it; keep each scene's layout):
 Return ONLY JSON {{"scenes":[...]}}, exactly {self.n} scenes. Every scene has:
  "title": 2-4 words, "layout": EXACTLY one of {LAYOUTS}, as in the storyboard, "mood": one of {MOODS}, "icon": one of {ICONS},
  "side": "left" or "right", "beats": [{{"at":0,"pose":...}}, ...],
- "narration": 1-2 sentences, AT MOST {w} spoken words in total (this sets the video length),
+ "narration": 2-3 spoken sentences (bridge in, explain, land the point), AT MOST {w} spoken words in total (this sets the video length),
  "keywords": 1-3 words copied exactly from the narration,
  "bullets": 2-3 phrases, max 4 words each (always required: it is the safety net),
  plus the layout's fields as FLAT fields on the scene object (never nested under the layout name):
@@ -226,6 +291,11 @@ Return ONLY JSON {{"scenes":[...]}}, exactly {self.n} scenes. Every scene has:
             s["keywords"] = [k for k in s["keywords"] if k.lower() in low][:3]
             if len(s["title"].split()) > 4: s["title"] = " ".join(s["title"].split()[:4])
             if isinstance(s.get("bullets"), list): s["bullets"] = s["bullets"][:3]
+            b = s.get("beats") or [{"at": 0.0, "pose": "explain"}]
+            if len(b) < 2:                                    # one pose for a whole scene looks frozen: point at the drawing halfway
+                at_it = "point_right" if s["side"] == "left" else "point_left"
+                b.append({"at": 0.45, "pose": at_it if b[0]["pose"] != at_it else "explain"})
+            s["beats"] = b
         return scenes
 
     # ---- 4. critique (LLM judge) --------------------------------------------------------------------------
@@ -237,8 +307,9 @@ STORYBOARD:
 {json.dumps(slim, indent=1)}
 Score each 1-5 (5 = broadcast quality): hook (grabs in 3 seconds), clarity (one idea per scene, easy to follow),
 visual_fit (each layout truly matches its content), narration_visual_match (voice names what is on screen),
-pacing (no scene overloaded), accuracy (facts correct{' and faithful to the source' if self.source else ''}), flow_and_recap.
-Return ONLY JSON {{"scores": {{"hook":n,"clarity":n,"visual_fit":n,"narration_visual_match":n,"pacing":n,"accuracy":n,"flow_and_recap":n}},
+pacing (no scene overloaded), accuracy (facts correct{' and faithful to the source' if self.source else ''}), flow_and_recap,
+spoken_quality (sounds natural read aloud: bridges between scenes, varied rhythm, no robotic lists, no reading the screen word for word), engagement (curiosity gap, a question or quiz, a vivid analogy).
+Return ONLY JSON {{"scores": {{"hook":n,"clarity":n,"visual_fit":n,"narration_visual_match":n,"pacing":n,"accuracy":n,"flow_and_recap":n,"spoken_quality":n,"engagement":n}},
  "fixes": [{{"scene": 0-based index, "problem": "...", "fix": "specific rewrite instruction"}}]}}. List only fixes that clearly matter (max 5).''')
 
     # ---- 5. revise ----------------------------------------------------------------------------------------

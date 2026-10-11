@@ -6,7 +6,7 @@
  */
 import { isServerPersistenceConfigured } from '@/lib/config/feature-flags';
 
-import type { ConceptState, LearnerAnswerRow, LearnerProfileRow } from './types';
+import type { ConceptState, LearnerAnswerRow, LearnerNote, LearnerProfileRow } from './types';
 
 export interface LearnerStore {
   /** Append evidence rows. Rows are never edited afterwards. */
@@ -18,6 +18,10 @@ export interface LearnerStore {
   readDerived(
     ownerId: string,
   ): Promise<{ states: ConceptState[]; profile: LearnerProfileRow | null }>;
+  /** Append notes about the student (a deletion is a row with `deletesId`). Never edited. */
+  appendNotes(rows: LearnerNote[]): Promise<void>;
+  /** Every note row of one owner, deletions included, oldest first. */
+  listNotes(ownerId: string): Promise<LearnerNote[]>;
 }
 
 const byTimeThenId = (a: LearnerAnswerRow, b: LearnerAnswerRow) =>
@@ -27,6 +31,7 @@ export function memoryLearnerStore(): LearnerStore {
   const answers = new Map<string, LearnerAnswerRow>();
   const states = new Map<string, ConceptState[]>();
   const profiles = new Map<string, LearnerProfileRow>();
+  const notes = new Map<string, LearnerNote>();
   return {
     async appendAnswers(rows) {
       // All or nothing, like the PostgreSQL transaction.
@@ -50,6 +55,18 @@ export function memoryLearnerStore(): LearnerStore {
         states: structuredClone(states.get(ownerId) ?? []),
         profile: structuredClone(profiles.get(ownerId) ?? null),
       };
+    },
+    async appendNotes(rows) {
+      for (const r of rows) {
+        if (notes.has(r.id)) throw new Error(`learner note ${r.id} exists already`);
+      }
+      for (const r of rows) notes.set(r.id, structuredClone(r));
+    },
+    async listNotes(ownerId) {
+      return [...notes.values()]
+        .filter((r) => r.ownerId === ownerId)
+        .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+        .map((r) => structuredClone(r));
     },
   };
 }

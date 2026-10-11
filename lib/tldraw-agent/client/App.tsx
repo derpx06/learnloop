@@ -1,8 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { ReactNode, useCallback, useMemo, useState } from 'react'
 import 'tldraw/tldraw.css'
 import {
 	DefaultSizeStyle,
 	ErrorBoundary,
+	TLAnyShapeUtilConstructor,
 	TLComponents,
 	Tldraw,
 	TldrawUiToastsProvider,
@@ -54,14 +55,29 @@ const overrides: TLUiOverrides = {
 	},
 }
 
+const NO_SHAPE_UTILS: readonly TLAnyShapeUtilConstructor[] = []
+
 /**
  * LearnLoop: `streamUrl` is the agent endpoint and `storageKey` names the saved
- * board and chat, so each course keeps its own whiteboard.
+ * board and chat, so each course keeps its own whiteboard. `shapeUtils` adds the
+ * host's custom shapes (keep the array stable) and `children` render inside the
+ * editor and the agent app, where they can use `useEditor` and `useAgent`.
  */
-function App({ streamUrl, storageKey }: { streamUrl: string; storageKey: string }) {
+function App({
+	streamUrl,
+	storageKey,
+	shapeUtils = NO_SHAPE_UTILS,
+	children,
+}: {
+	streamUrl: string
+	storageKey: string
+	shapeUtils?: readonly TLAnyShapeUtilConstructor[]
+	children?: ReactNode
+}) {
 	// Set before the agent app mounts below, which reads them.
 	agentConfig.streamUrl = streamUrl
 	agentConfig.storagePrefix = `${storageKey}:agent`
+	agentConfig.shapeUtils = shapeUtils
 
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
 
@@ -92,12 +108,15 @@ function App({ streamUrl, storageKey }: { streamUrl: string; storageKey: string 
 				<div className="tldraw-canvas">
 					<Tldraw
 						persistenceKey={storageKey}
+						shapeUtils={shapeUtils}
 						tools={tools}
 						overlayUtils={overlayUtils}
 						overrides={overrides}
 						components={components}
 					>
-						<TldrawAgentAppProvider onMount={handleMount} onUnmount={handleUnmount} />
+						<TldrawAgentAppProvider onMount={handleMount} onUnmount={handleUnmount}>
+							{children}
+						</TldrawAgentAppProvider>
 					</Tldraw>
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>

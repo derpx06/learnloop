@@ -6,7 +6,7 @@ export const HAND = "'Gaegu', 'Comic Sans MS', cursive";
 export const SERIF = "Georgia, 'Times New Roman', serif";
 export const MONO = "'DejaVu Sans Mono', Menlo, monospace";
 export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" };
-export const SFX = true;      // soft whooshes + a very quiet pad (sfx.py)
+export const SFX = false;     // whoosh + pad (sfx.py) read as background noise under the voice; true brings them back
 
 const h = delayRender("font");
 Promise.all([[400, "gaegu-latin-400-normal.woff2"], [700, "gaegu-latin-700-normal.woff2"]].map(([w, f]) =>

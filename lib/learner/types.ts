@@ -116,3 +116,28 @@ export interface QuizDiagnosisView {
   /** Where the misunderstanding stands across the student's answers. */
   standing: 'slip' | 'active' | 'resolved' | null;
 }
+
+/** Where a note about the student came from: they wrote it, or the tutor heard it in chat. */
+export type LearnerNoteSource = 'self' | 'chat';
+export type LearnerNoteCategory = 'goal' | 'background' | 'interest' | 'preference' | 'struggle';
+
+/**
+ * Something the student has told us about themselves. Append-only like the
+ * answers: deleting a note appends a row with `deletesId` set. Notes shape
+ * how the student is taught (examples, pace, framing); they never touch the
+ * level, the scores or a diagnosis.
+ */
+export interface LearnerNote {
+  id: string;
+  ownerId: string;
+  source: LearnerNoteSource;
+  category: LearnerNoteCategory;
+  /** The note, cleaned and capped. Empty on a deletion row. */
+  text: string;
+  /** Chat notes: the student's exact words it rests on. */
+  quote: string | null;
+  /** Set on a deletion row: the note it removes. */
+  deletesId: string | null;
+  /** Epoch millis. */
+  createdAt: number;
+}

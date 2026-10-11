@@ -216,7 +216,15 @@ function topicFromRequirement(requirement: string): string {
 /** The learner profile line the actions step reads. */
 export function learnerProfileText(input: GenerationRunInput): string | undefined {
   const { nickname, bio } = input.learnerProfile ?? {};
-  return nickname || bio ? `Student: ${nickname || 'Unknown'}${bio ? ` — ${bio}` : ''}` : undefined;
+  const who = nickname || bio ? `Student: ${nickname || 'Unknown'}${bio ? ` — ${bio}` : ''}` : '';
+  // The narration gets the learner model's brief too, minus the line meant for the diagnosis map.
+  const brief = input.learnerBrief
+    ?.split('\n')
+    .filter((line) => !line.includes('diagnosis map'))
+    .join('\n')
+    .trim();
+  const text = [who, brief ? `What we know about this student:\n${brief}` : ''].filter(Boolean).join('\n\n');
+  return text || undefined;
 }
 
 /** The requirements the outline and the first scene are generated with. */

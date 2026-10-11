@@ -12,8 +12,8 @@
  * the fetch request, which triggers req.signal on the server side.
  */
 
-import { NextRequest } from 'next/server';
-import { briefForRequest } from '@/lib/learner/server';
+import { after, NextRequest } from 'next/server';
+import { briefForRequest, lastUserText, ownerOfRequest, rememberFromChat } from '@/lib/learner/server';
 import { statelessGenerate } from '@/lib/orchestration/stateless-generate';
 import { isProviderKeyRequired } from '@/lib/ai/providers';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
@@ -135,7 +135,10 @@ export async function POST(req: NextRequest) {
 
         // What the learner model knows of this student, from their recorded
         // answers on the server; any brief the client sent is replaced.
-        const learnerBrief = await briefForRequest(req);
+        const learnerBrief = await briefForRequest(req, body.storeState?.stage?.name || undefined);
+        const ownerId = await ownerOfRequest(req);
+        const studentText = lastUserText(body.messages);
+        if (ownerId && studentText) after(() => rememberFromChat(req, body, ownerId, studentText));
         const generator = statelessGenerate(
           {
             ...body,

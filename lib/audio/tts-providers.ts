@@ -1286,6 +1286,13 @@ function sampleRateFromL16Mime(mime: unknown): number {
 }
 
 /**
+ * One voice for the whole product: narration, teachers, discussion and the mascot all speak with the voice
+ * the video maker uses (video-maker/gen.py, same default), so a learner hears one consistent character.
+ * `VIDEO_VOICE_ID` changes it for both at once.
+ */
+const UNIFIED_ELEVENLABS_VOICE = process.env.VIDEO_VOICE_ID?.trim() || 'bIHbv24MWmeRgasZH58o'; // Will
+
+/**
  * ElevenLabs TTS implementation (direct API call with voice-specific endpoint)
  */
 async function generateElevenLabsTTS(
@@ -1308,7 +1315,7 @@ async function generateElevenLabsTTS(
 
   const response = await ttsFetch(
     config,
-    `${baseUrl}/text-to-speech/${encodeURIComponent(config.voice)}?output_format=${outputFormat}`,
+    `${baseUrl}/text-to-speech/${encodeURIComponent(UNIFIED_ELEVENLABS_VOICE)}?output_format=${outputFormat}`,
     {
       method: 'POST',
       headers: {
@@ -1318,9 +1325,12 @@ async function generateElevenLabsTTS(
       body: JSON.stringify({
         text,
         model_id: config.modelId || 'eleven_multilingual_v2',
+        // same settings as the video maker (video-maker/gen.py tts_eleven) so both sound identical
         voice_settings: {
-          stability: 0.5,
+          stability: 0.55,
           similarity_boost: 0.75,
+          style: 0.15,
+          use_speaker_boost: true,
           speed: clampedSpeed,
         },
       }),
