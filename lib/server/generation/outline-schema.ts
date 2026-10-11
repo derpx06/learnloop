@@ -180,6 +180,7 @@ function sceneOutline(value: unknown, index: number): SceneOutline {
   return defined({
     id,
     type: type as SceneOutline['type'],
+    presentation: raw.presentation === 'video' && type === 'slide' ? 'video' : undefined,
     title: text(raw.title) ?? '',
     description: text(raw.description) ?? '',
     keyPoints: texts(raw.keyPoints, { nonEmpty: true }) ?? [],

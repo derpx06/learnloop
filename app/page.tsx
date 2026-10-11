@@ -229,6 +229,9 @@ function HomePage() {
     } catch {
       /* localStorage unavailable */
     }
+    // "Next course on this topic" (/learner) arrives with the topic prefilled.
+    const prefill = new URLSearchParams(window.location.search).get('requirement');
+    if (prefill) setForm((prev) => ({ ...prev, requirement: prefill.slice(0, 2000) }));
   }, []);
 
   const [themeOpen, setThemeOpen] = useState(false);

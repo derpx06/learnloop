@@ -57,7 +57,7 @@ const OrchestratorState = Annotation.Root({
   thinkingConfig: Annotation<ThinkingConfig | null>,
   discussionContext: Annotation<{ topic: string; prompt?: string } | null>,
   triggerAgentId: Annotation<string | null>,
-  userProfile: Annotation<{ nickname?: string; bio?: string } | null>,
+  userProfile: Annotation<{ nickname?: string; bio?: string; learnerBrief?: string } | null>,
   /** Request-scoped agent configs for generated agents (not in the default registry) */
   agentConfigOverrides: Annotation<Record<string, AgentConfig>>,
 

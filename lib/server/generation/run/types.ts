@@ -11,6 +11,7 @@
 import type { AgentInfo } from '@openmaic/generation';
 
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
+import type { DiagnosisMap } from '@/lib/learner/types';
 import type { SceneOutline } from '@/lib/types/generation';
 import type { GeneratedAgentConfig } from '@/lib/types/stage';
 
@@ -85,6 +86,11 @@ export interface GenerationRunInput {
   agents: GenerationRunAgents;
   learnerProfile?: { nickname?: string; bio?: string };
   /**
+   * What the learner model knows of the owner, computed on the server when
+   * the run starts (lib/learner/brief.ts). Never taken from a client.
+   */
+  learnerBrief?: string;
+  /**
    * How the outline is confirmed:
    * - `wait` holds the run for a `confirm-outline` command;
    * - `countdown` holds it for {@link OUTLINE_AUTO_CONFIRM_MS}, then the run
@@ -113,6 +119,8 @@ export interface GenerationRunOutline {
   courseTitle?: string;
   /** The server-effective task-engine mode the outline was generated in. */
   taskEngineMode: boolean;
+  /** The course's concepts and likely wrong ideas; quizzes are tagged against it. */
+  diagnosisMap?: DiagnosisMap;
 }
 
 /** A custom preset agent as narration reads it. */

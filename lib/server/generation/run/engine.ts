@@ -124,6 +124,7 @@ import {
 import { STEP_DEADLINES_MS, withDeadline } from './deadline';
 import { runFailureCode, type RunFailureCode } from './failure-code';
 import { reportCommittedRunEvents } from './hook-events';
+import type { DiagnosisMap } from '@/lib/learner/types';
 import type { RunMaterialImage, RunStepServices } from './services';
 import {
   commitGenerationRun,
@@ -224,6 +225,7 @@ export function runRequirements(input: GenerationRunInput, webSearch: boolean): 
     requirement: input.requirement,
     ...(input.learnerProfile?.nickname ? { userNickname: input.learnerProfile.nickname } : {}),
     ...(input.learnerProfile?.bio ? { userBio: input.learnerProfile.bio } : {}),
+    ...(input.learnerBrief ? { learnerBrief: input.learnerBrief } : {}),
     ...(webSearch ? { webSearch: true } : {}),
     ...(input.interactive ? { interactiveMode: true } : {}),
     ...(input.taskEngine ? { taskEngineMode: true } : {}),
@@ -501,7 +503,7 @@ async function executeClaimedRun(
     sceneIndex: number,
     contentSignal: AbortSignal,
   ): Promise<SceneContentResult> => {
-    const { outlines, languageDirective, taskEngineMode } = outline();
+    const { outlines, languageDirective, taskEngineMode, diagnosisMap } = outline();
     const stepId = sceneStepId(sceneIndex, 'content');
     const research = output<ResearchOutput>('research');
     return withRouteRetry(
@@ -514,6 +516,8 @@ async function executeClaimedRun(
               ...materialImages(),
               agents: agents().agents.agents,
               languageDirective,
+              ...(diagnosisMap ? { diagnosisMap } : {}),
+              ...(input.learnerBrief ? { learnerBrief: input.learnerBrief } : {}),
               // The first scene is generated with the session's requirements;
               // the classroom generates the rest with the task-engine flag only.
               requirements:
@@ -836,6 +840,7 @@ async function executeClaimedRun(
       languageDirective: result.languageDirective,
       ...(result.courseTitle ? { courseTitle: result.courseTitle } : {}),
       taskEngineMode: result.taskEngineMode,
+      ...(result.diagnosisMap ? { diagnosisMap: result.diagnosisMap } : {}),
     };
     // The run waits for confirmation holding no worker, unless its caller
     // asked for the outline to be confirmed with it. A `countdown` run (as the
@@ -870,7 +875,7 @@ async function executeClaimedRun(
   };
 
   const resolveAgents = async (): Promise<AgentsOutput> => {
-    const { outlines, languageDirective, courseTitle, taskEngineMode } = outline();
+    const { outlines, languageDirective, courseTitle, taskEngineMode, diagnosisMap } = outline();
     const name = courseTitle || topicFromRequirement(input.requirement);
     const presets = async (agentIds: readonly string[]): Promise<GenerationRunAgentsResult> => {
       const configs = await services.presetAgents(owner, agentIds);
@@ -954,7 +959,9 @@ async function executeClaimedRun(
       result = await presets(selected.length > 0 ? selected : DEFAULT_PRESET_AGENT_IDS);
     }
     const now = Date.now();
-    const stage: Stage = {
+    // The diagnosis map rides on the stored course, read back by the
+    // learner model (lib/learner) when a quiz is submitted.
+    const stage: Stage & { diagnosisMap?: DiagnosisMap } = {
       id: output<MaterialOutput>('material-analysis')?.stageId ?? generateClassroomId(),
       name,
       description: '',
@@ -969,6 +976,7 @@ async function executeClaimedRun(
         ? { generatedAgentConfigs: result.generatedAgentConfigs }
         : {}),
       videoManifest: buildVideoManifestFromOutlines(outlines),
+      ...(diagnosisMap ? { diagnosisMap } : {}),
     };
     return { agents: result, stage };
   };

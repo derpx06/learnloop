@@ -79,11 +79,19 @@ const MUTUAL_EXCLUSION_NOTE = `- IMPORTANT — Whiteboard / Canvas mutual exclus
 
 // ==================== Private helpers ====================
 
-function buildStudentProfileSection(userProfile?: { nickname?: string; bio?: string }): string {
-  if (!userProfile?.nickname && !userProfile?.bio) return '';
+function buildStudentProfileSection(userProfile?: {
+  nickname?: string;
+  bio?: string;
+  learnerBrief?: string;
+}): string {
+  if (!userProfile?.nickname && !userProfile?.bio && !userProfile?.learnerBrief) return '';
   return `\n# Student Profile
 You are teaching ${userProfile.nickname || 'a student'}.${userProfile.bio ? `\nTheir background: ${userProfile.bio}` : ''}
-Personalize your teaching based on their background when relevant. Address them by name naturally.\n`;
+Personalize your teaching based on their background when relevant. Address them by name naturally.\n${
+    userProfile.learnerBrief
+      ? `\n## What their answers show\n${userProfile.learnerBrief}\nIn your answers, pitch the explanation at their level, and when the question touches a misunderstanding on record, correct it with a contrasting example.\n`
+      : ''
+  }`;
 }
 
 function buildLanguageConstraint(langDirective?: string): string {
@@ -128,7 +136,7 @@ export function buildStructuredPrompt(
   storeState: StatelessChatRequest['storeState'],
   discussionContext?: DiscussionContext,
   whiteboardLedger?: WhiteboardActionRecord[],
-  userProfile?: { nickname?: string; bio?: string },
+  userProfile?: { nickname?: string; bio?: string; learnerBrief?: string },
   agentResponses?: AgentTurnSummary[],
 ): string {
   // Determine current scene type for action filtering

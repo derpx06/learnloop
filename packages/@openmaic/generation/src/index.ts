@@ -78,6 +78,7 @@ export {
   buildOutlinePrompt,
   generateSceneOutlinesFromRequirements,
   sanitizeProceduralSkillOutline,
+  withLearnerBrief,
 } from './outline-generator.js';
 export type {
   OutlineFallbackOptions,

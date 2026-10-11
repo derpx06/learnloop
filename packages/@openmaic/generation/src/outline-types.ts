@@ -25,6 +25,11 @@ export interface UserRequirements {
   requirement: string;
   userNickname?: string;
   userBio?: string;
+  /**
+   * What the host's learner model knows of this student (level, active
+   * misunderstandings) with how to teach them; added to the student profile.
+   */
+  learnerBrief?: string;
   webSearch?: boolean;
   interactiveMode?: boolean;
   taskEngineMode?: boolean;

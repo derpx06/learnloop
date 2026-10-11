@@ -113,6 +113,14 @@ export interface SceneContentOptions {
    * Only consumed by the slide branch alongside `editDirective`.
    */
   baselineContent?: GeneratedSlideContent;
+  /**
+   * The course's diagnosis map, rendered as text: a quiz tags each question
+   * with a concept, wrong options with wrong ideas, typed questions with key
+   * points. Quiz-only.
+   */
+  diagnosisMap?: string;
+  /** What is known of this learner's level and misunderstandings. Quiz-only. */
+  learnerBrief?: string;
   /** Optional host fallback for the app-only loop planner. */
   pblLoopFallback?: (input: PBLPlannerV2Input) => Promise<PBLProject>;
   onFailure?: (failure: SceneContentFailure) => void;
@@ -298,7 +306,10 @@ export async function generateSceneContent(
         options.onFailure,
       );
     case 'quiz':
-      return generateQuizContent(outline, aiCall, languageDirective, log, options.onFailure);
+      return generateQuizContent(outline, aiCall, languageDirective, log, options.onFailure, {
+        diagnosisMap: options.diagnosisMap,
+        learnerBrief: options.learnerBrief,
+      });
     case 'pbl':
       return generatePBLSceneContent(
         outline,
@@ -866,6 +877,7 @@ async function generateQuizContent(
   languageDirective?: string,
   log: GenerationLogger = noopGenerationLogger,
   onFailure?: (failure: SceneContentFailure) => void,
+  adaptive: { diagnosisMap?: string; learnerBrief?: string } = {},
 ): Promise<GeneratedQuizContent | null> {
   const quizConfig = outline.quizConfig || {
     questionCount: 3,
@@ -881,6 +893,8 @@ async function generateQuizContent(
     difficulty: quizConfig.difficulty,
     questionTypes: quizConfig.questionTypes.join(', '),
     languageDirective: languageDirective || '',
+    diagnosisMap: adaptive.diagnosisMap || '',
+    learnerBrief: adaptive.learnerBrief || '',
   });
 
   if (!prompts) {

@@ -22,6 +22,13 @@ import type {
 import { resolveVocationalActive } from '@/lib/config/feature-flags';
 import { MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { sortDocumentImagesForVision } from '@/lib/document/bundle';
+import {
+  findQuizMapFailure,
+  normalizeAdaptiveQuiz,
+  renderDiagnosisMap,
+  type AdaptiveQuizQuestion,
+} from '@/lib/learner/diagnosis-map';
+import type { DiagnosisMap } from '@/lib/learner/types';
 import { generatePBLV2Project } from '@/lib/pbl/v2/agents/planner';
 
 import {
@@ -60,6 +67,10 @@ export interface SceneContentInput {
   targetLanguage?: string;
   /** The model of the outline type's scene-content stage. */
   model: StepLanguageModel;
+  /** The course's diagnosis map; a quiz is tagged against it and checked. */
+  diagnosisMap?: DiagnosisMap;
+  /** What the learner model knows of this student (lib/learner/brief.ts). */
+  learnerBrief?: string;
 }
 
 export type SceneContentRefusal = 'generation-failed';
@@ -302,6 +313,8 @@ export async function generateSceneContent(
     targetLanguage: input.targetLanguage || undefined,
     userRequirements: requirements,
     allowProceduralSkill: vocationalActive,
+    ...(input.diagnosisMap ? { diagnosisMap: renderDiagnosisMap(input.diagnosisMap) } : {}),
+    ...(input.learnerBrief ? { learnerBrief: input.learnerBrief } : {}),
     ...(effectiveOutline.type === 'pbl'
       ? {
           pblLoopFallback: (plannerInput) =>
@@ -323,6 +336,22 @@ export async function generateSceneContent(
       'generation-failed',
       `Failed to generate content: ${effectiveOutline.title}`,
     );
+  }
+
+  // A quiz of a course with a diagnosis map must fit it: a quiz that does
+  // not is refused, and the route retry generates it again.
+  if (input.diagnosisMap && effectiveOutline.type === 'quiz' && 'questions' in content) {
+    const questions = normalizeAdaptiveQuiz(content.questions as AdaptiveQuizQuestion[]);
+    const failure = findQuizMapFailure(questions, input.diagnosisMap);
+    if (failure) {
+      log.warn(`Quiz does not fit the diagnosis map: ${failure}`);
+      throw new StepRefusal<SceneContentRefusal>(
+        'generation-failed',
+        `The quiz does not fit the course's diagnosis map: ${failure}`,
+      );
+    }
+    log.info(`Content generated successfully: "${effectiveOutline.title}"`);
+    return { content: { ...content, questions }, effectiveOutline };
   }
 
   log.info(`Content generated successfully: "${effectiveOutline.title}"`);

@@ -94,6 +94,7 @@ export interface UserRequirements {
   requirement: string; // Single free-form text for all user input
   userNickname?: string; // Student nickname for personalization
   userBio?: string; // Student background for personalization
+  learnerBrief?: string; // Learner model's brief (lib/learner/brief.ts), server-computed
   webSearch?: boolean; // Enable web search for richer context
   interactiveMode?: boolean; // Enable Interactive Mode for interactive-first generation
   taskEngineMode?: boolean; // Enable vocational task-engine generation path
@@ -143,6 +144,8 @@ export interface WidgetOutline {
 export interface SceneOutline {
   id: string;
   type: 'slide' | 'quiz' | 'interactive' | 'pbl';
+  /** A slide scene the learner sees as a narrated explainer video (video-maker/) instead of the slide. */
+  presentation?: 'video';
   title: string;
   description: string; // 1-2 sentences describing the purpose
   keyPoints: string[]; // 3-5 core key points

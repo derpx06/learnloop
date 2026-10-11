@@ -84,6 +84,15 @@ const TYPE_THEME: Record<
   },
 };
 
+/** A slide scene presented as a narrated video (`outline.presentation === 'video'`). */
+const VIDEO_THEME: (typeof TYPE_THEME)[SceneType] = {
+  chip: 'bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300',
+  chipHover: 'hover:bg-orange-100/80 dark:hover:bg-orange-500/15',
+  accent: 'bg-orange-500',
+  dot: 'bg-orange-400',
+};
+const isVideoOutline = (outline: SceneOutline) => outline.type === 'slide' && outline.presentation === 'video';
+
 function normalizeOrder(outlines: SceneOutline[]): SceneOutline[] {
   return outlines.map((outline, index) => ({
     ...outline,
@@ -636,10 +645,15 @@ function SceneRow({
                 )}
                 <TypePill
                   type={outline.type}
-                  onChange={(type) => onReplace(changeOutlineType(outline, type))}
+                  video={isVideoOutline(outline)}
+                  onChange={(type) => {
+                    const { presentation: _drop, ...rest }: SceneOutline = changeOutlineType(outline, type);
+                    onReplace(rest);
+                  }}
+                  onVideo={() => onReplace({ ...changeOutlineType(outline, 'slide'), presentation: 'video' })}
                   disabled={disabled}
-                  label={sceneTypeLabel(outline.type)}
-                  theme={theme}
+                  label={isVideoOutline(outline) ? t('generation.sceneTypeVideo') : sceneTypeLabel(outline.type)}
+                  theme={isVideoOutline(outline) ? VIDEO_THEME : theme}
                   connected={!disabled && outline.type !== 'slide'}
                 />
               </div>
@@ -755,14 +769,19 @@ function EmptyState({
 
 function TypePill({
   type,
+  video = false,
   onChange,
+  onVideo,
   disabled,
   label,
   theme,
   connected = false,
 }: {
   type: SceneType;
+  /** The scene is a slide shown as a video. */
+  video?: boolean;
   onChange: (type: SceneType) => void;
+  onVideo: () => void;
   disabled: boolean;
   label: string;
   theme: (typeof TYPE_THEME)[SceneType];
@@ -800,10 +819,17 @@ function TypePill({
                 <span className={cn('size-2 rounded-full', optionTheme.accent)} />
                 {t(`generation.sceneType${capitalize(option)}`)}
               </span>
-              {option === type && <Check className="size-3.5 text-muted-foreground" />}
+              {option === type && !video && <Check className="size-3.5 text-muted-foreground" />}
             </DropdownMenuItem>
           );
         })}
+        <DropdownMenuItem onClick={onVideo} className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            <span className={cn('size-2 rounded-full', VIDEO_THEME.accent)} />
+            {t('generation.sceneTypeVideo')}
+          </span>
+          {video && <Check className="size-3.5 text-muted-foreground" />}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

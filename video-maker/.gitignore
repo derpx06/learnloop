@@ -1,0 +1,10 @@
+gen
+lecture.json
+.lock
+*.mp4
+node_modules
+out
+public/audio
+__pycache__
+render.log
+.venv

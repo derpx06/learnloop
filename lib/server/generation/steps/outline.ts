@@ -26,7 +26,13 @@ import {
   formatTeacherPersonaForPrompt,
 } from '@openmaic/generation';
 import type { AgentInfo } from '@openmaic/generation';
-import { DEFAULT_LANGUAGE_DIRECTIVE } from '@openmaic/generation';
+import {
+  DEFAULT_LANGUAGE_DIRECTIVE,
+  parseJsonResponse,
+  withLearnerBrief,
+} from '@openmaic/generation';
+import { parseDiagnosisMap } from '@/lib/learner/diagnosis-map';
+import type { DiagnosisMap } from '@/lib/learner/types';
 import { MAX_PDF_CONTENT_CHARS, MAX_VISION_IMAGES } from '@/lib/constants/generation';
 import { MAX_OUTLINE_SCENES } from '@/lib/server/generation/outline-schema';
 import { nanoid } from 'nanoid';
@@ -129,7 +135,7 @@ function extractCourseTitleFromComplete(buffer: string): string | null {
  * markdown ```json fence (the array is located by content, not by stripping).
  * Returns newly found objects plus the index to resume scanning from next time.
  */
-function extractNewOutlines(
+export function extractNewOutlines(
   buffer: string,
   scanFrom: number,
 ): { outlines: SceneOutline[]; scanFrom: number } {
@@ -142,9 +148,18 @@ function extractNewOutlines(
     i = scanFrom;
   } else {
     // Locate the outlines array opening once.
+    // A wrapper object waits for its "outlines" key: arrays before it (the
+    // diagnosis map's concepts) are not scenes. Only a bare array is scanned
+    // from its first bracket.
     const outlinesKeyIdx = buffer.indexOf('"outlines"');
+    const firstOpen = buffer.search(/[[{]/);
+    const isWrapper = firstOpen >= 0 && buffer[firstOpen] === '{';
     const arrayStart =
-      outlinesKeyIdx >= 0 ? buffer.indexOf('[', outlinesKeyIdx) : buffer.indexOf('[');
+      outlinesKeyIdx >= 0
+        ? buffer.indexOf('[', outlinesKeyIdx)
+        : isWrapper
+          ? -1
+          : buffer.indexOf('[');
     if (arrayStart === -1) return { outlines: results, scanFrom: 0 };
     i = arrayStart + 1;
   }
@@ -340,6 +355,8 @@ export interface OutlineResult {
   languageDirective: string;
   courseTitle: string | undefined;
   taskEngineMode: boolean;
+  /** The course's concepts and likely wrong ideas, when the model wrote a usable one. */
+  diagnosisMap?: DiagnosisMap;
 }
 
 export type OutlineRefusal = 'prompt-unavailable';
@@ -364,10 +381,12 @@ async function prepareOutline(
   const { modelInfo, modelString } = model;
 
   // Build user profile string for language inference context
-  const userProfileText =
+  const userProfileText = withLearnerBrief(
     requirements.userNickname || requirements.userBio
       ? `## Student Profile\n\nStudent: ${requirements.userNickname || 'Unknown'}${requirements.userBio ? ` — ${requirements.userBio}` : ''}\n\nConsider this student's background when designing the course. Adapt difficulty, examples, and teaching approach accordingly.\n\n---`
-      : '';
+      : '',
+    requirements.learnerBrief,
+  );
 
   // Detect vision capability
   const hasVision = !!modelInfo?.capabilities?.vision;
@@ -602,6 +621,7 @@ async function streamOutlines(
   let parsedOutlines: SceneOutline[] = [];
   let languageDirective: string | null = null;
   let courseTitle: string | null = null;
+  let diagnosisMap: DiagnosisMap | null = null;
   let lastError: string | undefined;
   let lastCause: unknown;
 
@@ -619,6 +639,7 @@ async function streamOutlines(
       parsedOutlines = [];
       languageDirective = null;
       courseTitle = null;
+      diagnosisMap = null;
       const usedOutlineIds = new Set<string>();
       // Consume the FULL stream, not just textStream: errors that
       // happen before the stream starts (a 401, an invalid key) and
@@ -712,6 +733,11 @@ async function streamOutlines(
           // recover it from the now-complete response before finalizing.
           courseTitle = extractCourseTitleFromComplete(fullText);
         }
+        // Optional: a course without a usable map still generates, its
+        // quizzes are just not tagged for diagnosis.
+        diagnosisMap = parseDiagnosisMap(
+          parseJsonResponse<{ diagnosisMap?: unknown }>(fullText)?.diagnosisMap,
+        );
         break;
       }
 
@@ -794,6 +820,7 @@ async function streamOutlines(
     languageDirective: languageDirective || DEFAULT_LANGUAGE_DIRECTIVE,
     courseTitle: courseTitle || undefined,
     taskEngineMode,
+    ...(diagnosisMap ? { diagnosisMap } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import type { QuizDiagnosisView } from '@/lib/learner/types';
 import type { QuizQuestion } from '@/lib/types/stage';
 
 export interface QuestionResult {
@@ -6,6 +7,15 @@ export interface QuestionResult {
   status: 'correct' | 'incorrect';
   earned: number;
   aiComment?: string;
+  /**
+   * Whether the learner model marked and recorded this answer on the server
+   * (/api/learner/quiz-submit). False: marked here as before, not recorded.
+   */
+  recorded?: boolean;
+  /** What the answer was expected to say, as the server marked it. */
+  expected?: string | null;
+  /** The learner model's reading of a wrong answer. */
+  diagnosis?: QuizDiagnosisView;
 }
 
 export function arraysEqual(a: string[], b: string[]): boolean {

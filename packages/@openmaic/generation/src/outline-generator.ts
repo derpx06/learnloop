@@ -78,6 +78,15 @@ function buildAvailableImages(
   return { availableImagesText, visionImages };
 }
 
+/**
+ * The student profile block with the learner model's brief appended; the
+ * block is unchanged when there is no brief.
+ */
+export function withLearnerBrief(userProfileText: string, learnerBrief?: string): string {
+  if (!learnerBrief?.trim()) return userProfileText;
+  return `${userProfileText}${userProfileText ? '\n\n' : ''}## What We Know About This Student\n\n${learnerBrief.trim()}\n\n---`;
+}
+
 /** Build the byte-stable system and user prompts for outline generation. */
 export function buildOutlinePrompt(
   requirements: UserRequirements,
@@ -86,10 +95,12 @@ export function buildOutlinePrompt(
   const { pdfText, pdfImages } = context;
   const { availableImagesText } = buildAvailableImages(pdfImages, context);
 
-  const userProfileText =
+  const userProfileText = withLearnerBrief(
     requirements.userNickname || requirements.userBio
       ? `## Student Profile\n\nStudent: ${requirements.userNickname || 'Unknown'}${requirements.userBio ? ` — ${requirements.userBio}` : ''}\n\nConsider this student's background when designing the course. Adapt difficulty, examples, and teaching approach accordingly.\n\n---`
-      : '';
+      : '',
+    requirements.learnerBrief,
+  );
 
   const imageEnabled = context.imageGenerationEnabled ?? false;
   const videoEnabled = context.videoGenerationEnabled ?? false;

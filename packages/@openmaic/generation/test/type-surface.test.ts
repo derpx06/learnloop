@@ -28,6 +28,8 @@ type _SceneContentKeys = Assert<
     | 'allowProceduralSkill'
     | 'editDirective'
     | 'baselineContent'
+    | 'diagnosisMap'
+    | 'learnerBrief'
     | 'pblLoopFallback'
     | 'onFailure'
     | 'logger'

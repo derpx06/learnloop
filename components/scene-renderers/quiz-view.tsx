@@ -21,6 +21,8 @@ import { createLogger } from '@/lib/logger';
 const log = createLogger('QuizView');
 import type { QuizQuestion } from '@/lib/types/stage';
 import { SpeechButton } from '@/components/audio/speech-button';
+import { DiagnosisPanel } from '@/components/learner/diagnosis-panel';
+import type { QuizDiagnosisView } from '@/lib/learner/types';
 import { gradeChoiceQuestions, isShortAnswer, type QuestionResult } from '@/lib/quiz/grading';
 import { renderQuizMathText } from '@/lib/quiz/math-text';
 import { writeDraftRecovery } from '@/lib/quiz/persistence';
@@ -88,6 +90,55 @@ const QuizMathText = memo(function QuizMathText({
     </span>
   );
 });
+
+/** One question as the learner model marked it (POST /api/learner/quiz-submit). */
+interface LearnerOutcome {
+  questionId: string;
+  recorded: boolean;
+  correct: boolean | null;
+  expected: string | null;
+  answerId: string | null;
+  diagnosis: (Omit<QuizDiagnosisView, 'answerId'> & { misconceptionId: string | null }) | null;
+}
+
+/**
+ * Mark the quiz on the server and record it in the student's learning
+ * profile. Null when the server could not (offline, not signed in, the
+ * course is not stored): the quiz is then marked here as before.
+ */
+async function submitToLearnerModel(
+  stageId: string,
+  sceneId: string,
+  answers: Record<string, string | string[]>,
+): Promise<Map<string, LearnerOutcome> | null> {
+  try {
+    const res = await fetch('/api/learner/quiz-submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stageId, sceneId, answers }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as { results: LearnerOutcome[] };
+    return new Map(data.results.map((r) => [r.questionId, r]));
+  } catch (err) {
+    log.warn('[quiz-view] learner model unavailable; marking locally, not recorded', err);
+    return null;
+  }
+}
+
+/** A server-marked outcome as the quiz's result. */
+function resultFromOutcome(q: QuizQuestion, o: LearnerOutcome): QuestionResult {
+  const pts = q.points ?? 1;
+  return {
+    questionId: q.id,
+    correct: o.correct,
+    status: o.correct ? 'correct' : 'incorrect',
+    earned: o.correct ? pts : 0,
+    recorded: true,
+    expected: o.expected,
+    ...(o.diagnosis && o.answerId ? { diagnosis: { ...o.diagnosis, answerId: o.answerId } } : {}),
+  };
+}
 
 /** Call /api/quiz-grade for a single short-answer question. */
 async function gradeShortAnswerQuestion(
@@ -590,6 +641,17 @@ function QuestionCard({
           <QuizMathText text={question.analysis} allowDisplayMode />
         </div>
       )}
+
+      {/* Learner model: the diagnosis of a wrong answer (review only) */}
+      {isReview && result.diagnosis && (
+        <DiagnosisPanel
+          diagnosis={result.diagnosis}
+          expected={question.type === 'short_answer' ? result.expected : null}
+        />
+      )}
+      {isReview && result.recorded === false && (
+        <p className="mt-2 text-[11px] text-gray-400">{t('learner.notRecorded')}</p>
+      )}
     </motion.div>
   );
 }
@@ -793,11 +855,22 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
     let cancelled = false;
 
     (async () => {
+      // 0. The learner model marks and records the quiz on the server.
+      // What it cannot mark (typed questions without key points) — or the
+      // whole quiz when it is unavailable — is marked here as before.
+      const server = await submitToLearnerModel(stageId, sceneId, answers);
+      const allResultsMap = new Map<string, QuestionResult>();
+      for (const q of questions) {
+        const outcome = server?.get(q.id);
+        if (outcome?.recorded) allResultsMap.set(q.id, resultFromOutcome(q, outcome));
+      }
+      const unmarked = questions.filter((q) => !allResultsMap.has(q.id));
+
       // 1. Grade choice questions locally (instant)
-      const choiceResults = gradeChoiceQuestions(questions, answers);
+      const choiceResults = gradeChoiceQuestions(unmarked, answers);
 
       // 2. Grade short-answer questions via AI API (parallel)
-      const shortAnswerQs = questions.filter(isShortAnswer);
+      const shortAnswerQs = unmarked.filter(isShortAnswer);
       const aiResults = await Promise.all(
         shortAnswerQs.map((q) =>
           gradeShortAnswerQuestion(q, (answers[q.id] as string) ?? '', locale),
@@ -807,9 +880,8 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
       if (cancelled) return;
 
       // 3. Merge results in original question order
-      const allResultsMap = new Map<string, QuestionResult>();
       for (const r of [...choiceResults, ...aiResults]) {
-        allResultsMap.set(r.questionId, r);
+        allResultsMap.set(r.questionId, { ...r, recorded: false });
       }
       const ordered = questions.map((q) => allResultsMap.get(q.id)!).filter(Boolean);
 

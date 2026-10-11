@@ -13,6 +13,7 @@
  */
 
 import { NextRequest } from 'next/server';
+import { briefForRequest } from '@/lib/learner/server';
 import { statelessGenerate } from '@/lib/orchestration/stateless-generate';
 import { isProviderKeyRequired } from '@/lib/ai/providers';
 import type { StatelessChatRequest, StatelessEvent } from '@/lib/types/chat';
@@ -132,9 +133,13 @@ export async function POST(req: NextRequest) {
           enabled: false,
         };
 
+        // What the learner model knows of this student, from their recorded
+        // answers on the server; any brief the client sent is replaced.
+        const learnerBrief = await briefForRequest(req);
         const generator = statelessGenerate(
           {
             ...body,
+            userProfile: { ...body.userProfile, learnerBrief },
             apiKey: resolvedApiKey,
           },
           signal,

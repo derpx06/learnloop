@@ -232,12 +232,13 @@ Leave **both unset** for ordinary build-an-artefact PBL projects (this is the de
 
 ### Top-level shape — NON-NEGOTIABLE
 
-Your entire response MUST be a single JSON **object** with exactly these three top-level keys:
+Your entire response MUST be a single JSON **object** with exactly these four top-level keys, in this order:
 
 ```json
 {
   "languageDirective": "<the directive you inferred in the Language Inference step>",
   "courseTitle": "<concise course name, ≤30 chars, in the teaching language>",
+  "diagnosisMap": { "concepts": [ /* see Diagnosis Map below */ ] },
   "outlines": [ /* array of scene objects */ ]
 }
 ```
@@ -248,12 +249,45 @@ Rules:
 - **Never** omit `languageDirective` or `courseTitle`. Both are required even if you think they are obvious.
 - **Never** wrap the response in any other structure, prose, or code fence.
 
+### Diagnosis map (required, written BEFORE `outlines`)
+
+List the 3-8 core **concepts** the course teaches. For each concept list 2-4 **likely wrong ideas**: what a student who misunderstands it probably believes, each in one plain sentence written as the student's belief (e.g. "Thinks assigning one array to another copies its elements."). Ids are short kebab-case slugs, unique across the whole map.
+
+```json
+"diagnosisMap": {
+  "concepts": [
+    {
+      "id": "array-assignment",
+      "label": "What assigning an array does",
+      "likelyWrongIdeas": [
+        { "id": "assign-copies-array", "belief": "Thinks assigning one array variable to another copies its elements." },
+        { "id": "arrays-start-at-one", "belief": "Thinks the first element of an array is at index 1." }
+      ]
+    }
+  ]
+}
+```
+
+Quizzes generated later are tagged against this map, so every concept a quiz tests must be listed here. Write the wrong ideas in the teaching language.
+
 ### Minimal complete example
 
 ```json
 {
   "languageDirective": "Deliver the entire course in English. Use simple vocabulary suitable for a beginner.",
   "courseTitle": "Intro to Projectile Motion",
+  "diagnosisMap": {
+    "concepts": [
+      {
+        "id": "horizontal-vertical-independence",
+        "label": "Horizontal and vertical motion are independent",
+        "likelyWrongIdeas": [
+          { "id": "faster-throw-falls-slower", "belief": "Thinks a ball thrown faster sideways takes longer to hit the ground." },
+          { "id": "gravity-acts-after-peak", "belief": "Thinks gravity only starts pulling the ball down after it reaches its highest point." }
+        ]
+      }
+    ]
+  },
   "outlines": [
     {
       "id": "scene_1",
@@ -371,7 +405,7 @@ Omit `scenarioRoleplay` and `scenarioBrief` entirely for ordinary build-an-artef
 **Top-level response shape (these come first because they are most often violated):**
 
 1. Return exactly one JSON **object** — never a bare array.
-2. That object MUST have `languageDirective` (string), `courseTitle` (string, ≤30 chars), and `outlines` (array) as top-level keys. Omitting any is a failure.
+2. That object MUST have `languageDirective` (string), `courseTitle` (string, ≤30 chars), `diagnosisMap` (object, before `outlines`), and `outlines` (array) as top-level keys. Omitting any is a failure.
 3. Do not wrap the object in prose, markdown, or code fences.
 
 **Scene-level rules:**

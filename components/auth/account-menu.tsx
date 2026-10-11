@@ -1,6 +1,7 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { GraduationCap, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { logout } from '@/app/(auth)/actions';
@@ -108,6 +109,12 @@ export function AccountMenu() {
           <div className="text-[11px] text-muted-foreground">{user.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/learner">
+            <GraduationCap className="size-4" />
+            {t('learner.title')}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={async () => {
             await logout();

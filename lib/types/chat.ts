@@ -413,6 +413,8 @@ export interface StatelessChatRequest {
   userProfile?: {
     nickname?: string;
     bio?: string;
+    /** Set by the server from the learner model; a client's value is replaced. */
+    learnerBrief?: string;
   };
   /** OpenAI-compatible API credentials */
   apiKey: string;

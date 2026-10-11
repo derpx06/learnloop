@@ -3,6 +3,7 @@
  * `POST /api/generate-classroom`: the checks a run must pass before it exists,
  * the create under the owner's limits, and the runner's wake-up.
  */
+import { briefForOwner } from '@/lib/learner/server';
 import type { ApiErrorCode } from '@/lib/server/api-response';
 import { resolveAgentsForOwner, UnknownAgentsError } from '@/lib/server/agents/registry';
 import {
@@ -88,8 +89,14 @@ export async function startGenerationRun(
     input.agents.mode === 'preset' ? input.agents.agentIds : (input.agents.presetAgentIds ?? []);
   if (agentIds.length > 0) await resolveAgentsForOwner(ownerId, agentIds);
 
+  // What the learner model knows of this owner shapes the course; it is
+  // computed here, from their recorded answers, and never taken from a client.
+  const { learnerBrief: _clientBrief, ...base } = input;
+  const learnerBrief = await briefForOwner(ownerId);
+  const runInput: GenerationRunInput = learnerBrief ? { ...base, learnerBrief } : base;
+
   const config = generationRunConfig();
-  const run = await createGenerationRun(ownerId, input, {
+  const run = await createGenerationRun(ownerId, runInput, {
     maxActiveRunsPerOwner: config.maxActiveRunsPerOwner,
     maxWaitingRunsPerOwner: config.maxWaitingRunsPerOwner,
     // Asked only when a host registered it: a start is unchanged without.
@@ -100,7 +107,7 @@ export async function startGenerationRun(
               runId,
               principal: start.principal,
               ownerId,
-              input,
+              input: runInput,
               request: start.request,
               origin: start.origin,
               tx,
