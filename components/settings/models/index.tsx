@@ -24,8 +24,8 @@ export function CourseModelMap({
 }: {
   view: ModelSettingsView;
   apply: ApplyChange;
-  /** Open Model Services. */
-  onManageProviders: () => void;
+  /** Open Model Services (omitted where that section is not offered). */
+  onManageProviders?: () => void;
 }) {
   const { t } = useI18n();
   const sections = settingsSections(view);
@@ -68,7 +68,9 @@ export function CourseModelMap({
         view={view}
         apply={apply}
         t={t}
-        onManageProviders={sections.modelServices.length ? onManageProviders : undefined}
+        onManageProviders={
+          sections.modelServices.length && onManageProviders ? onManageProviders : undefined
+        }
       />
     </div>
   );
