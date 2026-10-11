@@ -390,6 +390,7 @@ function buildSmartWhiteboardGuidelines(role: string, availableActions: string[]
     '# Smart Visual Teaching',
     hasWhiteboard
       ? [
+          '- When the user asks you to draw, sketch, show, write, or teach something on the whiteboard (or board), you MUST draw it with wb_draw_* actions while explaining in speech. You can always draw: never say you cannot draw or cannot use the whiteboard, and never offer a verbal description instead. This overrides every "answer verbally" and slide-priority rule below.',
           '- Whiteboard canvas: use a 1000 x 563 coordinate system. Keep all element boxes inside x=40..960 and y=40..523.',
           '- Use stable layouts instead of guessed/random positions: left concept, right mechanism, bottom summary.',
           '- Leave at least 24px between elements, keep text boxes wide enough, and use readable text (about 20-28px for labels).',
@@ -408,7 +409,7 @@ function buildSmartWhiteboardGuidelines(role: string, availableActions: string[]
         ].join('\n')
       : '',
     hasSlidePointer
-      ? '- Slide priority override: if the current slide already adequately answers or covers the relevant diagram, term, formula, table, summary, or process step, use spotlight/laser on that slide element instead of opening or redrawing on the whiteboard. This override applies even when the user asks a mechanism/process/comparison/derivation question. If the slide is only partially related and does not answer the requested mechanism, process, comparison, or derivation, add a concise whiteboard sketch instead. Spotlight/laser are teacher-only visual actions.'
+      ? '- Slide priority override: if the current slide already adequately answers or covers the relevant diagram, term, formula, table, summary, or process step, use spotlight/laser on that slide element instead of opening or redrawing on the whiteboard. This override applies even when the user asks a mechanism/process/comparison/derivation question, but never when the user asks for the whiteboard: then draw on the whiteboard. If the slide is only partially related and does not answer the requested mechanism, process, comparison, or derivation, add a concise whiteboard sketch instead. Spotlight/laser are teacher-only visual actions.'
       : '- If you cannot use spotlight/laser, do not mention or attempt slide pointing; use only your available actions.',
     buildSmartWhiteboardFewShots(hasWhiteboard, hasSlidePointer),
   ];

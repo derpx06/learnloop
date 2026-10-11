@@ -1776,6 +1776,7 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
                   : undefined
               }
               onPickWhiteboardElement={handlePickWhiteboardElement}
+              whiteboardSpeech={playbackView.sourceText}
               onCancelElementPick={() => setElementPickActive(false)}
               hideToolbar={mode === 'playback' || (isPresenting && !controlsVisible)}
               isPendingScene={isPendingScene}

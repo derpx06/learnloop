@@ -34,6 +34,8 @@ interface CanvasAreaProps extends CanvasToolbarProps {
   readonly elementPickActive?: boolean;
   readonly whiteboardElementReference?: WhiteboardElementReference;
   readonly onPickWhiteboardElement?: (element: PPTElement) => void;
+  /** What the professor is saying now: the whiteboard mascot explains with it. */
+  readonly whiteboardSpeech?: string;
   readonly onPickElement?: (element: PPTElement) => void;
   readonly onCancelElementPick?: () => void;
 }
@@ -72,6 +74,7 @@ export function CanvasArea({
   whiteboardElementReference,
   onPickElement,
   onPickWhiteboardElement,
+  whiteboardSpeech,
   onCancelElementPick,
 }: CanvasAreaProps) {
   const { t } = useI18n();
@@ -142,6 +145,7 @@ export function CanvasArea({
                 whiteboardElementReference={whiteboardElementReference}
                 onPickElement={onPickWhiteboardElement}
                 onCancelElementPick={onCancelElementPick}
+                speech={whiteboardSpeech}
               />
             </SceneProvider>
           </div>

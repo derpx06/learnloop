@@ -31,6 +31,8 @@ interface WhiteboardProps {
   readonly whiteboardElementReference?: WhiteboardElementReference;
   readonly onPickElement?: (element: PPTElement) => void;
   readonly onCancelElementPick?: () => void;
+  /** What the professor is saying now, for the mascot's speech bubble. */
+  readonly speech?: string;
 }
 
 /**
@@ -44,6 +46,7 @@ export function Whiteboard({
   elementPickActive,
   onPickElement,
   onCancelElementPick,
+  speech,
 }: WhiteboardProps) {
   const { t } = useI18n();
   const stage = useStageStore.use.stage();
@@ -127,6 +130,7 @@ export function Whiteboard({
                   pickActive={Boolean(elementPickActive) && !runtimeAuthoritative}
                   onPick={onPickElement}
                   onCancelPick={onCancelElementPick}
+                  speech={speech}
                 />
               )}
             </div>

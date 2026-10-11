@@ -777,7 +777,8 @@
     "restore": "बहाल करें",
     "noHistory": "अभी कोई इतिहास नहीं",
     "restored": "व्हाइटबोर्ड बहाल हुआ",
-    "elementCount": "{{count}} तत्व"
+    "elementCount": "{{count}} तत्व",
+    "mascotThinking": "मुझे सोचने दीजिए…"
   },
   "quiz": {
     "title": "क्विज़",

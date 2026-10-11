@@ -61,7 +61,7 @@ const NO_SHAPE_UTILS: readonly TLAnyShapeUtilConstructor[] = []
  * LearnLoop: `streamUrl` is the agent endpoint and `storageKey` names the saved
  * board and chat, so each course keeps its own whiteboard. `shapeUtils` adds the
  * host's custom shapes (keep the array stable) and `children` render inside the
- * editor, where they can use `useEditor`.
+ * editor and the agent app, where they can use `useEditor` and `useAgent`.
  */
 function App({
 	streamUrl,
@@ -114,8 +114,9 @@ function App({
 						overrides={overrides}
 						components={components}
 					>
-						<TldrawAgentAppProvider onMount={handleMount} onUnmount={handleUnmount} />
-						{children}
+						<TldrawAgentAppProvider onMount={handleMount} onUnmount={handleUnmount}>
+							{children}
+						</TldrawAgentAppProvider>
 					</Tldraw>
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>

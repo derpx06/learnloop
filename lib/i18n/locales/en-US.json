@@ -777,7 +777,8 @@
     "restore": "Restore",
     "noHistory": "No history yet",
     "restored": "Whiteboard restored",
-    "elementCount": "{{count}} elements"
+    "elementCount": "{{count}} elements",
+    "mascotThinking": "Let me think…"
   },
   "quiz": {
     "title": "Quiz",
