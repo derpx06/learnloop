@@ -282,6 +282,7 @@ An S-shaped curve. c1=[30,-40] pulls the curve up near start, c2=[70,40] pulls i
 
 **Use Cases**:
 
+- Node-and-connector pictures (trees, flowcharts, cycles, graphs) → **DiagramElement**, never hand-placed lines
 - Straight arrows and connectors → `points: ["", "arrow"]` (no broken/curve)
 - Right-angle connectors (e.g., flowcharts) → `broken` or `broken2`
 - Smooth curved arrows → `curve` (simple arc) or `cubic` (S-curve)
@@ -304,6 +305,49 @@ Correct — proper gap and stroke:
 ```
 
 Minimum recommended gap between elements for connector arrows: **60-80px**. If the current layout leaves less than 60px, reduce element widths to make room.
+
+---
+
+### DiagramElement (trees, flows, cycles, networks)
+
+**Any picture made of nodes and connections MUST be ONE `diagram` element** — trees (binary trees, BSTs, hierarchies, org charts, file systems), flowcharts and processes, cycles (life cycles, feedback loops), linked lists, graphs and networks, concept maps. You only describe WHAT is drawn; the system computes every position, draws the nodes, connectors, arrows, notes and highlight boxes, and fits it all inside the box. **Never hand-draw nodes with circle/rectangle shapes + text + lines** — hand-placed node diagrams come out misaligned.
+
+```json
+{
+  "id": "diagram_001",
+  "type": "diagram",
+  "left": 60,
+  "top": 150,
+  "width": 880,
+  "height": 360,
+  "layout": "tree",
+  "nodes": [
+    { "id": "A", "label": "A", "note": "Root" },
+    { "id": "B", "label": "B", "parent": "A", "note": "Parent of D, E" },
+    { "id": "C", "label": "C", "parent": "A" },
+    { "id": "D", "label": "D", "parent": "B", "note": "Leaf" },
+    { "id": "E", "label": "E", "parent": "B" },
+    { "id": "F", "label": "F", "parent": "C", "side": "right", "highlight": true }
+  ],
+  "groups": [{ "nodes": ["C", "F"], "label": "Subtree of A" }]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| left, top, width, height | The box the whole diagram is fitted into. Put it **below** the title/subtitle (its `top` ≥ their bottom + 20) and beside, not over, any text |
+| layout | `"tree"` (top-down hierarchy, uses `parent`), `"flow"` (process / flowchart with arrows, uses `edges`; with no edges the nodes are chained in order), `"cycle"` (nodes around a loop, arrows in order), `"graph"` (network; undirected unless `"directed": true`) |
+| nodes | `id`, `label` (1–4 words; a single letter or number draws as a circle in trees), optional `parent` (tree), `side` (`"left"`/`"right"` for an only child in a binary tree, e.g. a BST), `note` (≤ 4 words, drawn right beside the node — use it to name a part: "Root", "Leaf", "Parent"), `highlight` (true to emphasize) |
+| edges | flow / graph / cycle: `[{ "from": "a", "to": "b", "label": "yes" }]` (label optional, 1–2 words) |
+| groups | optional, ≤ 4: `[{ "nodes": ["F","G"], "label": "Subtree" }]` — a dashed outline around those nodes, named in a legend |
+| direction | flow / graph only, optional: `"right"` or `"down"` |
+| directed | optional: arrows on edges (default: flow and cycle yes, graph and tree no) |
+
+Rules:
+- Name parts of the diagram with `note` on the node (or `groups` for a set of nodes) — **do not** add separate label texts with arrows pointing into the diagram.
+- Node `id`s must be unique within a diagram. A tree diagram may hold several separate trees: give each its own root (a node with no `parent`) — never invent a joining "super root" node.
+- Keep it readable: ≤ 15 nodes per diagram. To compare structures (e.g. "full vs complete tree") use one diagram element per structure, equal sizes, each under its own short heading.
+- Give the diagram a generous box (≥ 400 × 260 when it is the slide's main visual).
 
 ---
 
@@ -915,6 +959,7 @@ Before outputting JSON, verify:
 - ✓ [latex-width] LatexElement width is appropriate for the formula category (standalone fractions: 30-80, NOT 200+; inline equations: 200-400). Check the LaTeX width guide table above.
 - ✓ [latex-scaling] Multi-step derivation LaTeX elements: widths are proportional to content length (longer formulas MUST have larger width). Do NOT use the same width for all steps — this causes wildly different rendered heights.
 - ✓ [no-latex-in-text] No LaTeX syntax in TextElement content: scan all text `content` fields for `\frac`, `\lim`, `\int`, `\sum`, `\sqrt`, `\alpha`, `^{`, `_{` etc. Any math expression must be a separate LatexElement.
+- ✓ [diagram] Every tree / flowchart / process / cycle / network / linked list is ONE `diagram` element (no hand-drawn node shapes + connector lines + label arrows), placed below the title with no overlap
 - ✓ [line-stroke] LineElement `width` is stroke thickness (2-6), NOT line length. Check: no LineElement has `width` > 6. If width equals the distance between start and end, it is WRONG — you confused stroke thickness with line span.
 - ✓ [concise-text] **Slide text is concise and impersonal**: Every text element uses keywords, short phrases, or bullet points — no conversational sentences, no lecture-script-style paragraphs. No teacher name or identity appears on any slide (no "Teacher X's tips/wishes/comments"). If a text reads like spoken language or a personal message, rewrite it as a neutral bullet point.
 

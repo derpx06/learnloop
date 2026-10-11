@@ -5,6 +5,7 @@
  * from scene outlines.
  */
 
+import { lintSlideGeometry, repairSlideGeometry } from './diagram-layout.js';
 import { nanoid } from 'nanoid';
 import katex from 'katex';
 import type {
@@ -791,7 +792,7 @@ async function generateSlideContent(
   }
 
   const response = await aiCall(prompts.system, userPrompt, visionImages);
-  const generatedData = parseJsonResponse<GeneratedSlideData>(response);
+  let generatedData = parseJsonResponse<GeneratedSlideData>(response);
 
   if (!generatedData || !generatedData.elements || !Array.isArray(generatedData.elements)) {
     log.error(`Failed to parse AI response for: ${outline.title}`);
@@ -801,8 +802,44 @@ async function generateSlideContent(
 
   log.debug(`Got ${generatedData.elements.length} elements for: ${outline.title}`);
 
+  // Layout lint → revision: overlapping or overflowing text, tiny fonts,
+  // off-canvas elements and dangling arrows are measured here and handed back
+  // to the model by element id. A revision is kept only if it parses and is
+  // cleaner; a second one is spent only on defects a viewer would see (not on
+  // nits like a slightly small font), so clean slides cost no extra call.
+  const visible = (list: string[]) => list.filter((i) => !/too small to read/.test(i));
+  let draft: GeneratedSlideData = generatedData;
+  let issues = lintSlideGeometry(draft.elements);
+  for (let round = 0; round < 2 && issues.length && (round === 0 || visible(issues).length); round++) {
+    log.info(`Slide "${outline.title}" has ${issues.length} layout issue(s); asking for revision ${round + 1}`);
+    try {
+      const revised: GeneratedSlideData | null = parseJsonResponse<GeneratedSlideData>(
+        await aiCall(
+          prompts.system,
+          `${userPrompt}\n\n## REVISION\nYour previous output for this slide:\n${JSON.stringify({
+            background: draft.background,
+            elements: draft.elements,
+          })}\n\nIt has these layout problems (measured on the ${canvasWidth} × ${canvasHeight} canvas):\n${issues
+            .slice(0, 12)
+            .map((i) => `- ${i}`)
+            .join('\n')}\n\nReturn the full corrected slide JSON. Keep the content and design; move or resize elements only as needed to fix these problems.`,
+          visionImages,
+        ),
+      );
+      if (!revised?.elements || !Array.isArray(revised.elements) || !revised.elements.length) break;
+      const left = lintSlideGeometry(revised.elements);
+      if (left.length >= issues.length) break;
+      draft = revised;
+      issues = left;
+    } catch (err) {
+      log.warn(`Slide layout revision failed, keeping the previous draft: ${err instanceof Error ? err.message : String(err)}`);
+      break;
+    }
+  }
+  const slideData = draft;
+
   // Debug: Log image elements before resolution
-  const imageElements = generatedData.elements.filter((el) => el.type === 'image');
+  const imageElements = slideData.elements.filter((el) => el.type === 'image');
   if (imageElements.length > 0) {
     log.debug(
       `Image elements before resolution:`,
@@ -817,7 +854,13 @@ async function generateSlideContent(
   }
 
   // Fix elements with missing required fields + aspect ratio correction (while src is still img_id)
-  const fixedElements = fixElementDefaults(generatedData.elements, assignedImages, log);
+  // Lay out `diagram` elements and snap node labels into their shapes before
+  // normalizing (models describe diagrams; code places them).
+  const fixedElements = fixElementDefaults(
+    repairSlideGeometry(slideData.elements),
+    assignedImages,
+    log,
+  );
   log.debug(`After element fixing: ${fixedElements.length} elements`);
 
   // Process LaTeX elements: render latex string → HTML via KaTeX
@@ -854,13 +897,13 @@ async function generateSlideContent(
 
   // Process background
   let background: SlideBackground | undefined;
-  if (generatedData.background) {
-    if (generatedData.background.type === 'solid' && generatedData.background.color) {
-      background = { type: 'solid', color: generatedData.background.color };
-    } else if (generatedData.background.type === 'gradient' && generatedData.background.gradient) {
+  if (slideData.background) {
+    if (slideData.background.type === 'solid' && slideData.background.color) {
+      background = { type: 'solid', color: slideData.background.color };
+    } else if (slideData.background.type === 'gradient' && slideData.background.gradient) {
       background = {
         type: 'gradient',
-        gradient: generatedData.background.gradient,
+        gradient: slideData.background.gradient,
       };
     }
   }
@@ -868,7 +911,7 @@ async function generateSlideContent(
   return {
     elements: processedElements,
     background,
-    remark: generatedData.remark || outline.description,
+    remark: slideData.remark || outline.description,
   };
 }
 

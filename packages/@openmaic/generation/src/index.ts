@@ -113,3 +113,4 @@ export type {
 } from './outline-types.js';
 
 export * from './prompts/index.js';
+export { layoutDiagram, lintSlideGeometry, repairSlideGeometry } from './diagram-layout.js';
