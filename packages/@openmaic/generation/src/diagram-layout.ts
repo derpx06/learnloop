@@ -215,7 +215,10 @@ function layers(ids: string[], edges: DEdge[], undirected: boolean): string[][] 
 }
 
 function layoutLayers(boxes: Map<string, Box>, ls: string[][], edges: DEdge[], down: boolean) {
-  const labelRoom = Math.max(0, ...edges.map((e) => (e.label ? (down ? NOTE_FONT * LINE_H + 16 : textW(e.label, NOTE_FONT) + 28) : 0)));
+  // extra room after a layer only where an edge leaving it carries a label
+  const layerOf = new Map(ls.flatMap((l, li) => l.map((id) => [id, li] as const)));
+  const labelRoom = (li: number) =>
+    Math.max(0, ...edges.filter((e) => e.label && layerOf.get(e.from) === li).map((e) => (down ? NOTE_FONT * LINE_H + 16 : textW(e.label!, NOTE_FONT) + 28)));
   // order each layer by the mean position of its predecessors (one barycentre pass)
   const pos = new Map<string, number>();
   ls.forEach((l, li) => {
@@ -234,7 +237,7 @@ function layoutLayers(boxes: Map<string, Box>, ls: string[][], edges: DEdge[], d
   const cross = (b: Box) => (down ? b.w + (b.note ? NOTE_GAP + b.note.w : 0) : b.h + (b.note ? NOTE_GAP + b.note.h : 0));
   const along = (b: Box) => (down ? b.h : b.w);
   let a = 0;
-  ls.forEach((l) => {
+  ls.forEach((l, li) => {
     const thick = Math.max(...l.map((id) => along(boxes.get(id)!)));
     // footprints side by side, then shift so the layer's first..last node centres straddle 0
     const centres: number[] = [];
@@ -251,7 +254,7 @@ function layoutLayers(boxes: Map<string, Box>, ls: string[][], edges: DEdge[], d
       if (down) (b.x = centres[k] - mid, b.y = main);
       else (b.x = main, b.y = centres[k] - mid);
     });
-    a += thick + (down ? GAP_Y : GAP_Y + 24) + labelRoom;
+    a += thick + (down ? GAP_Y : GAP_Y + 24) + labelRoom(li);
   });
 }
 
