@@ -2455,8 +2455,7 @@
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
     "slidesKeyboardHint": "Arrow keys or click the slide to move, Home and End to jump",
-    "loadingWhiteboard": "Loading the whiteboard…",
-    "whiteboardHint": "Your board and chat are saved in this browser. Ask the AI to explain a topic from this course and it will draw it out."
+    "loadingWhiteboard": "Loading the whiteboard…"
   },
   "sceneVideo": {
     "show": "Show this scene as",
