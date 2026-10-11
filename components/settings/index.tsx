@@ -39,6 +39,9 @@ const NAV: { id: SettingsSection; icon: typeof Settings; label: string }[] = [
   { id: 'general', icon: Settings, label: 'settings.systemSettings' },
 ];
 
+// Hidden for now: the deployment uses its server-configured Vertex AI models, so these are not user-facing.
+const HIDDEN_SECTIONS: ReadonlySet<SettingsSection> = new Set(['token-plan', 'model-services']);
+
 /**
  * The settings dialog. Token Plan, Model Services and Course Model show the
  * workspace's model configuration: it lives on the server, and every change
@@ -50,7 +53,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
   const { t } = useI18n();
 
   // Navigation
-  const [requestedSection, setActiveSection] = useState<SettingsSection>('token-plan');
+  const [requestedSection, setActiveSection] = useState<SettingsSection>('course-models');
   // Skills are served by the agent runtime (`/api/agent/skills` 404s without
   // it), so the section is offered only once the server says the runtime is
   // available. Until then — and on a deployment without it — the item is
@@ -64,13 +67,15 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
     ? SERVICE_TABS.filter((tab) => sections.modelServices.includes(TAB_CAPABILITY[tab]))
     : SERVICE_TABS;
   const listed = (id: SettingsSection) =>
-    id === 'skills'
-      ? skillsAvailable
-      : id === 'token-plan'
-        ? !sections || sections.tokenPlan
-        : id === 'model-services'
-          ? serviceTabs.length > 0
-          : true;
+    HIDDEN_SECTIONS.has(id)
+      ? false
+      : id === 'skills'
+        ? skillsAvailable
+        : id === 'token-plan'
+          ? !sections || sections.tokenPlan
+          : id === 'model-services'
+            ? serviceTabs.length > 0
+            : true;
   const nav = NAV.filter(({ id }) => listed(id));
   // A section that is not listed (asked for, or the default) lands on the first one.
   const activeSection = listed(requestedSection) ? requestedSection : nav[0].id;
@@ -241,16 +246,7 @@ export function SettingsDialog({ open, onOpenChange, initialSection }: SettingsD
 
               {activeSection === 'course-models' && (
                 <ServerSettingsGate>
-                  {(view, apply) => (
-                    <CourseModelMap
-                      view={view}
-                      apply={apply}
-                      onManageProviders={() => {
-                        setServiceTab('providers');
-                        setActiveSection('model-services');
-                      }}
-                    />
-                  )}
+                  {(view, apply) => <CourseModelMap view={view} apply={apply} />}
                 </ServerSettingsGate>
               )}
 

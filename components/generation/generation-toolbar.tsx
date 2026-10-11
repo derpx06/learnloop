@@ -135,11 +135,9 @@ export function GenerationToolbar({
   const sections = view ? settingsSections(view) : null;
   const setupSection: SettingsSection | undefined = !sections
     ? undefined
-    : sections.modelServices.includes('chat')
-      ? 'model-services'
-      : slotEditable(llmSlot)
-        ? 'course-models'
-        : undefined;
+    : slotEditable(llmSlot)
+      ? 'course-models'
+      : undefined;
   const applyChange = async (change: ModelSettingsChange | undefined) => {
     if (!change) return;
     const result = await modelSettingsClient.apply(change);
