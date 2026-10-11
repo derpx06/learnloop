@@ -693,7 +693,25 @@ export function repairSlideGeometry<T extends Raw>(elements: T[]): T[] {
     host.text = { content: str(t.content), defaultFontName: str(t.defaultFontName), defaultColor: str(t.defaultColor) || INK, align: 'middle' };
     absorbed.add(t);
   }
-  return out.filter((e) => !absorbed.has(e)) as T[];
+  return out
+    .filter((e) => !absorbed.has(e))
+    .map((e) => {
+      // only elements whose text actually changes are copied
+      if (e?.type === 'text' && typeof e.content === 'string') {
+        const content = markdownToHtml(e.content);
+        return content === e.content ? e : { ...e, content };
+      }
+      const label = e?.type === 'shape' && e.text ? str((e.text as Raw).content) : '';
+      if (label && markdownToHtml(label) !== label) return { ...e, text: { ...(e.text as Raw), content: markdownToHtml(label) } };
+      return e;
+    }) as T[];
+}
+
+/** Slides render HTML, but models sometimes write Markdown emphasis in it: **bold** / *italic* show as literal asterisks. */
+export function markdownToHtml(html: string): string {
+  return html
+    .replace(/\*\*([^*<>]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\w*])\*([^*\s<>][^*<>]*?)\*(?=[^\w*]|$)/g, '$1<em>$2</em>');
 }
 
 const textOrBox = (e: Raw): Rect => (e.type === 'text' ? textInk(e) : rectOf(e));

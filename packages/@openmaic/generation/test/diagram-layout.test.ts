@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutDiagram, lintSlideGeometry, repairSlideGeometry } from '../src/diagram-layout.js';
+import { layoutDiagram, lintSlideGeometry, markdownToHtml, repairSlideGeometry } from '../src/diagram-layout.js';
 
 type El = Record<string, any>;
 const lay = (d: El) => layoutDiagram(d) as El[];
@@ -155,5 +155,20 @@ describe('lintSlideGeometry', () => {
       { type: 'diagram', id: 'd', left: 60, top: 400, width: 120, height: 80, layout: 'tree', nodes: 'ABCDEFG'.split('').map((id, i) => ({ id, label: id, parent: i ? 'ABC'[Math.floor((i - 1) / 2)] : undefined })) },
     ]).join('\n');
     for (const want of ['"a"', 'spills out', '10px', 'off the', 'points at nothing', 'too small for what it draws']) expect(issues).toContain(want);
+  });
+});
+
+describe('markdown emphasis in slide text', () => {
+  it('turns **bold** and *italic* into HTML, leaving maths and lone asterisks alone', () => {
+    expect(markdownToHtml('<p>Sound: **Faster** and *really* fast</p>')).toBe('<p>Sound: <strong>Faster</strong> and <em>really</em> fast</p>');
+    expect(markdownToHtml('<p>2 * 3 * 4 = 24, a*b</p>')).toBe('<p>2 * 3 * 4 = 24, a*b</p>');
+  });
+  it('is applied to every generated slide text and shape label', () => {
+    const out = repairSlideGeometry([
+      { type: 'text', left: 60, top: 60, width: 400, height: 50, content: '<p>**Key** idea</p>' },
+      { type: 'shape', left: 60, top: 200, width: 300, height: 100, path: 'M 0 0 Z', viewBox: [1, 1], fill: '#fff', text: { content: '<p>*why*</p>' } },
+    ] as El[]) as El[];
+    expect(out[0].content).toBe('<p><strong>Key</strong> idea</p>');
+    expect(out[1].text.content).toBe('<p><em>why</em></p>');
   });
 });
