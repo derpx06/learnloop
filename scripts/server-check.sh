@@ -15,6 +15,8 @@ set -a; [ -f .env.local ] && . ./.env.local; [ -f /home/manas/native.env ] && . 
 code() { curl -s -o /dev/null -w '%{http_code}' -m 30 "$BASE$1"; }
 expect() { local got; got=$(code "$1"); [ "$got" = "$2" ] || { echo "HTTP $got, expected $2"; return 1; }; }
 
+# right after `systemctl restart` Next.js needs a few seconds before it listens: wait up to 60s
+for _ in $(seq 60); do [ "$(code /login)" != 000 ] && break; sleep 1; done
 echo "== app ($BASE)"
 check "service is active"                    systemctl is-active --quiet vortexa.service
 check "/login renders (200)"                 expect /login 200
