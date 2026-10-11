@@ -364,7 +364,7 @@ const LineChart = ({ s, q }) => {
       <Txt x={X(k)} y={y0 + 20} w={240} align="center" at={at(k)} size={46} color={C.mut}>{p.x}</Txt>
       <Txt x={X(k)} y={Y(p.y) - 80} w={240} align="center" at={at(k) + 3} size={48} weight={700}>{String(p.label ?? p.y)}</Txt>
     </React.Fragment>))}
-    {s.note ? <Txt x={160} y={320} w={1000} at={q(0.8)} size={56} color={C.orange}>{s.note}</Txt> : null}
+    {s.note ? <Txt x={240} y={320} w={1000} at={q(0.8)} size={56} color={C.orange}>{s.note}</Txt> : null}
   </>);
 };
 
