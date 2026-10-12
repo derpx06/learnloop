@@ -37,6 +37,8 @@ ln -sfn "$VOUT" "$NEW/video-maker/out"
 
 echo "== swapping in the new build"
 sudo systemctl stop vortexa
+# anything the app wrote to data/ while the build ran goes with it
+[ -d "$APP/data" ] && rsync -a "$APP/data/" "$NEW/data/"
 rm -rf "$OLD"
 mv "$APP" "$OLD"
 mv "$NEW" "$APP"
