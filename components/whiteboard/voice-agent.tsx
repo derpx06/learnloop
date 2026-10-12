@@ -97,7 +97,7 @@ export function VoiceAgent({ assistantSpeaking }: { assistantSpeaking: boolean }
         if (controller.signal.aborted) return;
         failures.current = 0;
         setNotice((n) => (n?.kind === 'error' ? null : n));
-        setVoiceState({ phase: 'listening' });
+        setVoiceState({ phase: session.current ? 'listening' : 'off' });
         if (text.replace(/[\s.,!?]/g, '').length < MIN_WORDS_CHARS) return;
         const agent = app.agents.getAgent();
         if (!agent) return;
@@ -105,7 +105,7 @@ export function VoiceAgent({ assistantSpeaking }: { assistantSpeaking: boolean }
         agent.interrupt({ input: text });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setVoiceState({ phase: 'listening' });
+        setVoiceState({ phase: session.current ? 'listening' : 'off' });
         if (error instanceof TranscriptionError && error.code === 'not-configured') {
           flash({ kind: 'error', text: t('whiteboard.voice.noAsr') }, 0);
           stopAll();
@@ -159,11 +159,14 @@ export function VoiceAgent({ assistantSpeaking }: { assistantSpeaking: boolean }
     }
   }, [busy, flash, handleUtterance, interrupt, starting, t]);
 
+  // Only the learner's side goes off: the tutor finishes what it is saying, and a question already heard is
+  // still transcribed and answered.
   const turnOff = useCallback(() => {
-    stopAll();
+    session.current?.stop();
+    session.current = null;
+    setVoiceState({ phase: 'off', level: 0 });
     setOn(false);
-    window.dispatchEvent(new Event(WHITEBOARD_SILENCE_EVENT));
-  }, [stopAll]);
+  }, []);
 
   const status = !on
     ? t('whiteboard.voice.tapToTalk')
