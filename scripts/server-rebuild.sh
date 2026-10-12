@@ -14,6 +14,15 @@ NEW="$APP.build" OLD="$APP.old"
 exec 9>"/tmp/$(basename "$APP")-rebuild.lock"
 flock -n 9 || { echo "another rebuild is running"; exit 1; }
 
+# Lesson videos live outside the app folder (video-maker/out -> ~/learnloop-video-out), so a render that is
+# running during the swap still lands where the new app looks, and no rebuild ever loses a video.
+VOUT="$HOME/learnloop-video-out"
+if [ ! -L "$APP/video-maker/out" ]; then
+  mkdir -p "$VOUT"
+  [ -d "$APP/video-maker/out" ] && cp -a "$APP/video-maker/out/." "$VOUT/" && rm -rf "$APP/video-maker/out"
+  ln -s "$VOUT" "$APP/video-maker/out"
+fi
+
 echo "== copying $APP -> $NEW (hard links)"
 rm -rf "$NEW"
 cp -al "$APP" "$NEW"
