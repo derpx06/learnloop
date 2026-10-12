@@ -43,3 +43,12 @@ describe('generated latex elements ignore formula-defined macros', () => {
     expect(html).not.toContain('katex-error');
   });
 });
+
+describe('digit grouping in formulas', () => {
+  test('1,000,000 keeps its commas as separators, not list punctuation', async () => {
+    const aiCall = async () => JSON.stringify({ elements: [latexElement('2^{30} \\approx 1,000,000,000 \\text{ and } f(a, b)')], remark: '' });
+    const content = (await generateSceneContent(slideOutline(), aiCall)) as GeneratedSlideContent;
+    const el = content.elements.find((e) => e.type === 'latex') as { latex?: string };
+    expect(el.latex).toBe('2^{30} \\approx 1{,}000{,}000{,}000 \\text{ and } f(a, b)');
+  });
+});

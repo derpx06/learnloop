@@ -586,7 +586,8 @@ function processLatexElements(
     .map((el) => {
       if (el.type !== 'latex') return el;
 
-      const latexStr = el.latex as string | undefined;
+      // 1,000,000 in math mode gets punctuation spacing ("1, 000, 000"); {,} keeps it a digit-group separator
+      const latexStr = (el.latex as string | undefined)?.replace(/(\d),(?=\d{3}(?!\d))/g, '$1{,}');
       if (!latexStr) {
         log.warn('Latex element missing latex string, removing');
         return null;
@@ -604,6 +605,7 @@ function processLatexElements(
 
         return {
           ...el,
+          latex: latexStr,
           html,
           fixedRatio: true,
         };
