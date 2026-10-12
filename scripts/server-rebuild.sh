@@ -27,10 +27,13 @@ echo "== copying $APP -> $NEW (hard links)"
 rm -rf "$NEW"
 cp -al "$APP" "$NEW"
 rm -rf "$NEW/.next"
+# the bundler refuses a link that leaves the project, so the video folder is linked in only after the build
+rm -f "$NEW/video-maker/out"
 
 echo "== building (the live site keeps serving the current build)"
 (cd "$NEW" && pnpm build)
 test -f "$NEW/.next/BUILD_ID" || { echo "build produced no BUILD_ID; live site untouched"; exit 1; }
+ln -sfn "$VOUT" "$NEW/video-maker/out"
 
 echo "== swapping in the new build"
 sudo systemctl stop vortexa

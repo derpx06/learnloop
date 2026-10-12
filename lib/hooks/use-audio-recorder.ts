@@ -84,7 +84,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
         onTranscription?.(result.text);
       } catch (error) {
         log.error('Transcription error:', error);
-        onError?.(error instanceof Error ? error.message : '语音识别失败，请重试');
+        onError?.(error instanceof Error ? error.message : 'Speech recognition failed, please try again');
       } finally {
         setIsProcessing(false);
         setRecordingTime(0);
@@ -116,7 +116,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
           // Check if Speech Recognition is supported
           if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
             busyRef.current = false;
-            onError?.('您的浏览器不支持语音识别功能');
+            onError?.('This browser does not support speech recognition');
             return;
           }
 
@@ -163,7 +163,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
 
           recognition.onerror = (event: { error: string }) => {
             log.error('Speech recognition error:', event.error);
-            let errorMessage = '语音识别失败';
+            let errorMessage = 'Speech recognition failed';
 
             switch (event.error) {
               case 'aborted':
@@ -177,19 +177,19 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
                 }
                 return;
               case 'no-speech':
-                errorMessage = '未检测到语音输入';
+                errorMessage = 'No speech detected';
                 break;
               case 'audio-capture':
-                errorMessage = '无法访问麦克风';
+                errorMessage = 'Could not access the microphone';
                 break;
               case 'not-allowed':
-                errorMessage = '麦克风权限被拒绝';
+                errorMessage = 'Microphone permission was denied';
                 break;
               case 'network':
-                errorMessage = '网络错误';
+                errorMessage = 'Network error';
                 break;
               default:
-                errorMessage = `语音识别错误: ${event.error}`;
+                errorMessage = `Speech recognition error: ${event.error}`;
             }
 
             onError?.(errorMessage);
@@ -223,9 +223,11 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
       // Create MediaRecorder
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm',
-      });
+      // Safari records mp4, not webm: let the browser pick when webm is not supported
+      const mediaRecorder = new MediaRecorder(
+        stream,
+        MediaRecorder.isTypeSupported('audio/webm') ? { mimeType: 'audio/webm' } : undefined,
+      );
 
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
@@ -242,7 +244,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
 
         // Merge audio chunks
         const audioBlob = new Blob(audioChunksRef.current, {
-          type: 'audio/webm',
+          type: mediaRecorder.mimeType || 'audio/webm',
         });
 
         // Send to server for transcription
@@ -262,7 +264,9 @@ export function useAudioRecorder(options: UseAudioRecorderOptions = {}) {
     } catch (error) {
       busyRef.current = false;
       log.error('Failed to start recording:', error);
-      onError?.('无法访问麦克风，请检查权限设置');
+      onError?.(!window.isSecureContext
+          ? 'The microphone only works over HTTPS'
+          : 'Could not access the microphone, please check the permission');
     }
   }, [onTranscription, onError, transcribeAudio, continuous]);
 

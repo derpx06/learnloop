@@ -1243,6 +1243,16 @@ export const PlaybackChromeRoot = forwardRef<PlaybackChromeRootHandle, PlaybackC
       }
     }, [playbackCompleted, currentScene, saveSceneResumePosition, isVideoScene]);
 
+    // Switching a video scene to its slide starts the lecture narration there, as opening an ordinary slide does.
+    const videoShownRef = useRef<{ sceneId?: string; shown: boolean }>({ shown: false });
+    useEffect(() => {
+      const prev = videoShownRef.current;
+      videoShownRef.current = { sceneId: currentScene?.id, shown: isVideoScene };
+      if (!prev.shown || isVideoScene || prev.sceneId !== currentScene?.id) return;
+      const mode = engineRef.current?.getMode();
+      if (mode !== 'playing' && mode !== 'live') void handlePlayPause();
+    }, [isVideoScene, currentScene?.id, handlePlayPause]);
+
     // get scene information
     const isPendingScene = currentSceneId === PENDING_SCENE_ID;
     const hasNextPending = generatingOutlines.length > 0;

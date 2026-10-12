@@ -4,7 +4,7 @@
  * A slide scene the outline marked "Video": shows the scene as a narrated explainer video (video-maker/, served by
  * /api/classroom-video/[id]?scene=) in the slide's place. The video is made on first view; a switch shows the slide.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Film, Loader2, Presentation, RotateCcw } from 'lucide-react';
 
 import { useI18n } from '@/lib/hooks/use-i18n';
@@ -15,6 +15,20 @@ import { cn } from '@/lib/utils';
 
 /** Fired whenever a scene's narrated video starts or resumes; the lecture player pauses its narration on it. */
 export const SCENE_VIDEO_PLAY_EVENT = 'maic:scene-video-play';
+
+// The video scene the learner switched to its slide, so the rest of the classroom (play button, narration, mascot)
+// treats it as an ordinary slide while the slide is on screen.
+let slideViewScene: string | null = null;
+const slideViewListeners = new Set<() => void>();
+function setSlideViewScene(sceneId: string | null) {
+  if (slideViewScene === sceneId) return;
+  slideViewScene = sceneId;
+  slideViewListeners.forEach((l) => l());
+}
+function subscribeSlideView(l: () => void) {
+  slideViewListeners.add(l);
+  return () => slideViewListeners.delete(l);
+}
 
 type Status = {
   status: 'none' | 'waiting' | 'queued' | 'running' | 'ready' | 'failed';
@@ -31,7 +45,13 @@ export function SceneVideo({
   slide: ReactNode;
 }) {
   const { t } = useI18n();
-  const [showSlide, setShowSlide] = useState(false);
+  const [slideFor, setSlideFor] = useState<string | null>(null);
+  const showSlide = slideFor === sceneId; // each scene opens on its video
+  const setShowSlide = (on: boolean) => setSlideFor(on ? sceneId : null);
+  useEffect(() => {
+    setSlideViewScene(showSlide ? sceneId : null);
+    return () => setSlideViewScene(null);
+  }, [showSlide, sceneId]);
   const [status, setStatus] = useState<Status | null>(null);
   // A video module has its own voice: the lecture narration stays off from the moment it is on screen.
   useEffect(() => {
@@ -129,6 +149,7 @@ export function SceneVideo({
       <div
         role="radiogroup"
         aria-label={t('sceneVideo.show')}
+        onClick={(e) => e.stopPropagation()} // switching views is not a click on the slide (play/pause)
         className="absolute right-3 top-3 z-20 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/60 p-0.5 backdrop-blur"
       >
         {([false, true] as const).map((slideView) => (
@@ -159,14 +180,16 @@ export function SceneVideo({
 }
 
 /**
- * Whether a scene is one the outline marked "Video": the narrated video stands in for the slide, so the lecture's
- * own tutor (mascot, narration) stays out of the way.
+ * Whether a scene is showing its narrated video: one the outline marked "Video", not switched to its slide. The
+ * video stands in for the slide, so the lecture's own tutor (mascot, narration, play button) stays out of the way.
  */
 export function useIsVideoScene(scene: Scene | null | undefined): boolean {
   const outlines = useStageStore((s) => s.outlines);
+  const slideView = useSyncExternalStore(subscribeSlideView, () => slideViewScene, () => null);
   return (
     !!scene &&
     scene.type === 'slide' &&
+    slideView !== scene.id &&
     resolveSceneOutline(scene, outlines).presentation === 'video'
   );
 }

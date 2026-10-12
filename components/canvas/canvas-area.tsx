@@ -98,12 +98,14 @@ export function CanvasArea({
     showControls &&
     engineState !== 'playing' &&
     currentScene?.type === 'slide' &&
+    !isVideoScene && // the video has its own controls
     !isLiveSession &&
     !isPendingScene;
 
   const handleSlideClick = useCallback(
     (e: React.MouseEvent) => {
       if (!showControls || isLiveSession || currentScene?.type !== 'slide') return;
+      if (isVideoScene) return; // the video's own controls play and pause it
       // Don't trigger page play/pause when clicking inside a video element's visual area.
       // Video elements may be visually covered by other slide elements (e.g. text),
       // so we check click coordinates against all video element bounding rects.
@@ -122,7 +124,7 @@ export function CanvasArea({
       }
       onPlayPause();
     },
-    [showControls, isLiveSession, onPlayPause, currentScene?.type],
+    [showControls, isLiveSession, onPlayPause, currentScene?.type, isVideoScene],
   );
 
   return (
