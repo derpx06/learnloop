@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # End-to-end smoke test for a deployed LearnLoop server. Run it ON the server, from the app directory:
-#   bash scripts/server-check.sh [base-url]          (default http://127.0.0.1:80)
+#   bash scripts/server-check.sh [base-url]          (default http://127.0.0.1:3000, behind Caddy)
 #   bash scripts/server-check.sh [base-url] --video  (also renders a 1-frame video still: proves Chromium + Remotion)
 # Prints one PASS/FAIL line per check and exits non-zero if anything failed. Never prints secret values.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-BASE="${1:-http://127.0.0.1:80}"; VIDEO="${2:-}"
+BASE="${1:-http://127.0.0.1:3000}"; VIDEO="${2:-}"
 FAILS=0
 pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; }
 fail() { printf '  \033[31mFAIL\033[0m %s  -> %s\n' "$1" "$2"; FAILS=$((FAILS + 1)); }
