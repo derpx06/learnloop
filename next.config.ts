@@ -62,6 +62,39 @@ const nextConfig: NextConfig = {
     // `pnpm build:lowmem`: one worker and leaner webpack, for laptops with little free RAM.
     ...(LOW_MEM ? { cpus: 1, webpackMemoryOptimizations: true, webpackBuildWorker: false } : {}),
   },
+  // Webpack (used by `pnpm build:lowmem`) cannot read `node:` imports in browser bundles the way Turbopack stubs them.
+  // The server-only storage code that reaches the client graph is never run there, so give those built-ins empty modules.
+  ...(LOW_MEM
+    ? {
+        webpack(config: any, { isServer, webpack }: { isServer: boolean; webpack: any }) {
+          if (!isServer) {
+            config.plugins.push(
+              new webpack.NormalModuleReplacementPlugin(
+                /^node:/,
+                (resource: { request: string }) => {
+                  resource.request = resource.request.replace(/^node:/, '');
+                },
+              ),
+            );
+            config.resolve.fallback = {
+              ...config.resolve.fallback,
+              crypto: false,
+              fs: false,
+              path: false,
+              stream: false,
+              os: false,
+              zlib: false,
+              net: false,
+              tls: false,
+              child_process: false,
+              http: false,
+              https: false,
+            };
+          }
+          return config;
+        },
+      }
+    : {}),
   async headers() {
     const extraAncestors = process.env.ALLOWED_FRAME_ANCESTORS?.trim();
     const frameAncestors = extraAncestors ? `'self' ${extraAncestors}` : "'self'";

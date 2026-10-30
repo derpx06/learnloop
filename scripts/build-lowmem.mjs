@@ -8,4 +8,5 @@ const run = (cmd, args) => {
 };
 run('node', ['scripts/assert-vendor-maic-importer.mjs']);
 run('node', ['scripts/build-standalone-player.mjs']);
-run('npx', ['next', 'build', '--webpack']);
+// Webpack by default (smaller memory); `--turbopack` uses the same engine as dev mode.
+run('npx', ['next', 'build', process.argv.includes('--turbopack') ? '--turbopack' : '--webpack']);
