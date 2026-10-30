@@ -528,7 +528,7 @@ export function PBLV2Chat({
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <main className="pbl-v2-scroll-fade flex-1 space-y-3 overflow-y-auto px-6 py-5">
+      <div className="pbl-v2-scroll-fade flex-1 space-y-3 overflow-y-auto px-6 py-5">
         {messages.length === 0 && !draftAssistant && !streamActive && (
           <EmptyChatPlaceholder agentName={displayName} />
         )}
@@ -656,7 +656,7 @@ export function PBLV2Chat({
         )}
 
         <div ref={scrollEndRef} />
-      </main>
+      </div>
 
       <footer
         className="border-t border-cyan-100/[0.11] bg-[#101b32]/82 px-4 py-3 backdrop-blur"

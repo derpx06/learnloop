@@ -73,7 +73,7 @@ export function WorkspaceHome({
   const [swapped] = useState(arrivedByProSwap);
 
   return (
-    <main
+    <div
       data-testid="pro-workspace-home"
       aria-label={t('workspace.homeAria')}
       className="ws-canvas relative flex min-w-0 flex-1 flex-col overflow-y-auto"
@@ -195,6 +195,6 @@ export function WorkspaceHome({
           {discoveryContent}
         </section>
       </div>
-    </main>
+    </div>
   );
 }

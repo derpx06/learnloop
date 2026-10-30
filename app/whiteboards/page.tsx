@@ -50,7 +50,7 @@ export default function WhiteboardsPage() {
     <div className="min-h-full w-full bg-background">
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 
-      <main
+      <div
         className="mx-auto w-full max-w-6xl px-8 pb-16 pt-8"
       >
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -58,7 +58,7 @@ export default function WhiteboardsPage() {
         </h1>
         <p className="mb-10 mt-1 text-sm text-muted-foreground">{t('sidebar.whiteboardsLead')}</p>
         <WhiteboardsGrid classrooms={classrooms} formatDate={formatDate} />
-      </main>
+      </div>
     </div>
   );
 }

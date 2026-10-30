@@ -1,16 +1,24 @@
 'use client';
 
 import { ChevronRight, Minus, Search, Square, X } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { useI18n } from '@/lib/hooks/use-i18n';
 
 const SEARCH = { en: 'Search courses, notes, commands', hi: 'कोर्स, नोट्स, कमांड खोजें' };
 const OFFLINE = { en: 'Offline · all good', hi: 'ऑफ़लाइन · सब ठीक' };
 const ONLINE = { en: 'Online', hi: 'ऑनलाइन' };
+const noopSubscribe = () => () => {};
 
 export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) {
   const { locale } = useI18n();
   const lang = locale.startsWith('hi') ? 'hi' : 'en';
-  const desktop = typeof window !== 'undefined' ? window.desktop : undefined;
+  // The Electron bridge only exists in the browser: reading it during render would make the server and client
+  // markup differ (hydration error), so it is read through useSyncExternalStore with a server snapshot of undefined.
+  const desktop = useSyncExternalStore(
+    noopSubscribe,
+    () => window.desktop,
+    () => undefined,
+  );
   const mac = desktop?.platform === 'darwin';
 
   return (
