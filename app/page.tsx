@@ -5,20 +5,15 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
-  ArrowUp,
   Play,
-  Check,
   ChevronDown,
   ChevronRight,
   Clock,
   Copy,
   Folder,
   FolderPlus,
-  ImagePlus,
   Pencil,
   Trash2,
-  Menu,
-  ChevronUp,
   Upload,
   Sparkles,
   Atom,
@@ -30,17 +25,21 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '@/lib/hooks/use-i18n';
-import {
-  type CourseVisibility,
-} from '@/components/dashboard/dashboard-sidebar';
+import { type CourseVisibility } from '@/components/dashboard/dashboard-sidebar';
 import { createLogger } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
-import { Textarea as UITextarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { SettingsDialog } from '@/components/settings';
+import dynamic from 'next/dynamic';
+
+// Fetched the first time Settings opens, so Home does not pay for its panels and charts.
+const SettingsDialog = dynamic(
+  () => import('@/components/settings').then((m) => m.SettingsDialog),
+  {
+    ssr: false,
+  },
+);
 import { GenerationToolbar } from '@/components/generation/generation-toolbar';
 import { AgentBar } from '@/components/agent/agent-bar';
-import { useBrand } from '@/lib/brand/brand-context';
 import {
   courseGenerationUsable,
   requireModelCapabilities,
@@ -73,7 +72,7 @@ import { CourseRunStatusLabel } from '@/components/generation/course-run-status-
 import { useModelCapabilities } from '@/lib/model-settings/use-model-settings';
 import { XpChip } from '@/components/play/xp-chip';
 import { LibrarySidebar } from '@/components/library/library-sidebar';
-import { useUserProfileStore, AVATAR_OPTIONS } from '@/lib/store/user-profile';
+import { useUserProfileStore } from '@/lib/store/user-profile';
 import {
   StageListItem,
   listStages,
@@ -90,7 +89,6 @@ import {
   setStagePublic,
   type DeleteFolderMode,
 } from '@/lib/utils/stage-storage';
-import { PublicCoursesSection } from '@/components/discovery/public-courses-section';
 import type { FolderRecord } from '@/lib/types/folder';
 import { displayNameWidth, FOLDER_NAME_MAX_WIDTH } from '@/lib/utils/folder-name-validation';
 import { FolderCard } from '@/components/discovery/folder-card';
@@ -115,7 +113,7 @@ import {
 import { useImportPptx } from '@/lib/import/use-import-pptx';
 import { InteractiveModeButton } from '@/components/generation/interactive-mode-button';
 import { ProBadge } from '@/components/workbench/ProBadge';
-import { arrivedByProSwap, startProSwap } from '@/lib/workbench/pro-swap';
+import { startProSwap } from '@/lib/workbench/pro-swap';
 import {
   readLastWorkspaceSessionId,
   workspaceResumeHref,
@@ -148,18 +146,8 @@ const initialFormState: FormState = {
 
 function HomePage() {
   const { t } = useI18n();
-  const brand = useBrand();
   const nickname = useUserProfileStore((s) => s.nickname);
   const router = useRouter();
-  // Do not replay the classic hero's entrance after the route handoff already
-  // carried the lockup and composer into place. The entrance is CSS, not a
-  // JS-driven animation, so the server-rendered hero is painted (and fades in)
-  // before the page's scripts have loaded instead of staying invisible.
-  const [swapped] = useState(arrivedByProSwap);
-  const heroEnter = (classes: string) =>
-    swapped
-      ? undefined
-      : `animate-in fill-mode-both ease-out motion-reduce:animate-none ${classes}`;
   const showVocationalTestUi = shouldShowVocationalTestUi();
   const workbenchBuildEnabled = isProWorkbenchEnabled();
   const [workbenchRuntimeEnabled, setWorkbenchRuntimeEnabled] = useState(
@@ -195,7 +183,8 @@ function HomePage() {
   }, [router, workbenchEntryEnabled]);
   const [form, setForm] = useState<FormState>(initialFormState);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  if (settingsOpen && !settingsLoaded) setSettingsLoaded(true);
   // Library filter chosen in the sidebar: all courses, or only private/public ones.
   const [visibility, setVisibility] = useState<CourseVisibility>('all');
   const [settingsSection, setSettingsSection] = useState<
@@ -669,7 +658,11 @@ function HomePage() {
 
   const hour = new Date().getHours();
   const greeting =
-    hour < 12 ? t('library.goodMorning') : hour < 18 ? t('library.goodAfternoon') : t('library.goodEvening');
+    hour < 12
+      ? t('library.goodMorning')
+      : hour < 18
+        ? t('library.goodAfternoon')
+        : t('library.goodEvening');
   const lastCourse = classrooms[0];
 
   return (
@@ -706,14 +699,16 @@ function HomePage() {
           setNewFolderOpen(true);
         }}
       />
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={(open) => {
-          setSettingsOpen(open);
-          if (!open) setSettingsSection(undefined);
-        }}
-        initialSection={settingsSection}
-      />
+      {settingsLoaded && (
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={(open) => {
+            setSettingsOpen(open);
+            if (!open) setSettingsSection(undefined);
+          }}
+          initialSection={settingsSection}
+        />
+      )}
 
       <div className="min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-8 pb-10 pt-7">
@@ -824,7 +819,7 @@ function HomePage() {
                 className="pointer-events-none absolute right-[18px] top-3.5 flex size-[84px] justify-center overflow-hidden rounded-full"
                 style={{ background: 'var(--ll-surface)' }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {}
                 <img className="neo mt-2 h-24 w-auto" src="/mascot/explain/0.png" alt="" />
               </div>
               {showVocationalTestUi && (
@@ -855,7 +850,8 @@ function HomePage() {
                 <>
                   <div className="pt-1 text-xl font-bold leading-tight">{lastCourse.name}</div>
                   <div className="pt-1 text-[13px]" style={{ color: 'var(--ll-ink-2)' }}>
-                    {lastCourse.sceneCount} {t('library.scenes')} · {formatDate(lastCourse.updatedAt)}
+                    {lastCourse.sceneCount} {t('library.scenes')} ·{' '}
+                    {formatDate(lastCourse.updatedAt)}
                   </div>
                   <div className="flex-1" />
                   <button
@@ -872,7 +868,7 @@ function HomePage() {
                 </>
               ) : (
                 <div className="flex flex-1 flex-col items-start justify-center gap-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {}
                   <img className="neo h-16 w-auto" src="/mascot/idle/0.png" alt="" />
                   <p className="text-[13px]" style={{ color: 'var(--ll-ink-2)' }}>
                     {t('library.noCourseYet')}
@@ -932,305 +928,311 @@ function HomePage() {
             )}
           </div>
 
-      {/* ═══ Recent classrooms — collapsible ═══ */}
-      {/* The library action bar is always present: it carries the New-folder /
+          {/* ═══ Recent classrooms — collapsible ═══ */}
+          {/* The library action bar is always present: it carries the New-folder /
           import / search actions, so a brand-new user with zero courses and
           zero folders can still create the first folder or import. One stable
           action surface across root, folder, and empty. Until the library and
           folder reads resolve, the section shows a skeleton of its own layout
           (server-rendered, so it is on screen before the page's scripts run). */}
-      <div className="flex w-full flex-col items-center">
-        {/* Trigger — divider-line with centered text. Fixed height keeps the
+          <div className="flex w-full flex-col items-center">
+            {/* Trigger — divider-line with centered text. Fixed height keeps the
               bar geometrically stable when the New-folder action or the folder
               path appears/disappears (entering vs leaving a folder). */}
-        <div className="group w-full flex items-center gap-4 h-9">
-          <div className="flex-1 h-px bg-border/40 group-hover:bg-border/70 transition-colors" />
-          <div className="shrink-0 flex items-center gap-3 text-[13px] text-muted-foreground/60 select-none">
-            <button
-              onClick={() => {
-                if (currentFolderId) setCurrentFolderId(undefined);
-                else persistRecentOpen(!recentOpen);
-              }}
-              className="flex items-center gap-2 hover:text-foreground/70 transition-colors cursor-pointer"
-            >
-              <Clock className="size-3.5" />
-              {t('classroom.recentClassrooms')}
-              {currentFolder && (
-                <>
-                  <ChevronRight className="size-3 opacity-40" />
-                  <span className="text-foreground/80 truncate max-w-[160px]">
-                    {currentFolder.name}
+            <div className="group w-full flex items-center gap-4 h-9">
+              <div className="flex-1 h-px bg-border/40 group-hover:bg-border/70 transition-colors" />
+              <div className="shrink-0 flex items-center gap-3 text-[13px] text-muted-foreground/60 select-none">
+                <button
+                  onClick={() => {
+                    if (currentFolderId) setCurrentFolderId(undefined);
+                    else persistRecentOpen(!recentOpen);
+                  }}
+                  className="flex items-center gap-2 hover:text-foreground/70 transition-colors cursor-pointer"
+                >
+                  <Clock className="size-3.5" />
+                  {t('classroom.recentClassrooms')}
+                  {currentFolder && (
+                    <>
+                      <ChevronRight className="size-3 opacity-40" />
+                      <span className="text-foreground/80 truncate max-w-[160px]">
+                        {currentFolder.name}
+                      </span>
+                    </>
+                  )}
+                  {hydrated ? (
+                    <span className="text-[11px] tabular-nums opacity-60">
+                      {currentFolder ? currentFolderClassrooms.length : classrooms.length}
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="h-3 w-4 rounded-sm bg-slate-200/70 dark:bg-slate-700/50 animate-pulse"
+                    />
+                  )}
+                  <motion.div
+                    animate={{ rotate: recentOpen ? 180 : 0 }}
+                    transition={{ duration: 0.3, ease: 'easeInOut' }}
+                  >
+                    <ChevronDown className="size-3.5" />
+                  </motion.div>
+                </button>
+
+                <button
+                  onClick={triggerImport}
+                  disabled={importing}
+                  className="group/import grid grid-cols-[auto_0fr] hover:grid-cols-[auto_1fr] items-center gap-1 rounded-full px-1.5 py-0.5 text-[12px] text-muted-foreground/35 hover:text-muted-foreground/70 hover:bg-muted/50 transition-all duration-200 cursor-pointer"
+                >
+                  <Upload className="size-3" />
+                  <span className="overflow-hidden opacity-0 group-hover/import:opacity-100 transition-opacity duration-200 whitespace-nowrap">
+                    {t('import.classroom')}
                   </span>
-                </>
-              )}
-              {hydrated ? (
-                <span className="text-[11px] tabular-nums opacity-60">
-                  {currentFolder ? currentFolderClassrooms.length : classrooms.length}
-                </span>
-              ) : (
-                <span
-                  aria-hidden
-                  className="h-3 w-4 rounded-sm bg-slate-200/70 dark:bg-slate-700/50 animate-pulse"
-                />
-              )}
-              <motion.div
-                animate={{ rotate: recentOpen ? 180 : 0 }}
-                transition={{ duration: 0.3, ease: 'easeInOut' }}
-              >
-                <ChevronDown className="size-3.5" />
-              </motion.div>
-            </button>
+                </button>
+                {PPTX_IMPORT_ENABLED && (
+                  <button
+                    onClick={triggerPptxFileSelect}
+                    disabled={pptxImporting}
+                    className="group/import-pptx grid grid-cols-[auto_0fr] hover:grid-cols-[auto_1fr] items-center gap-1 rounded-full px-1.5 py-0.5 text-[12px] text-muted-foreground/35 hover:text-muted-foreground/70 hover:bg-muted/50 transition-all duration-200 cursor-pointer"
+                  >
+                    <Presentation className="size-3" />
+                    <span className="overflow-hidden opacity-0 group-hover/import-pptx:opacity-100 transition-opacity duration-200 whitespace-nowrap">
+                      {t('import.pptx')}
+                    </span>
+                  </button>
+                )}
+                {/* New folder — round icon button, matches the import/upload affordances. */}
+                {!currentFolderId && !isFiltering && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!recentOpen) persistRecentOpen(true);
+                      setNewFolderOpen(true);
+                    }}
+                    aria-label={t('classroom.newFolderTitle')}
+                    title={t('classroom.newFolderTitle')}
+                    className="inline-flex items-center justify-center size-7 rounded-full bg-muted/40 text-muted-foreground ring-1 ring-border/50 hover:bg-muted hover:text-foreground hover:ring-border transition-[background-color,color,box-shadow] cursor-pointer"
+                  >
+                    <FolderPlus className="size-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="flex-1 h-px bg-border/40 group-hover:bg-border/70 transition-colors" />
+            </div>
 
-            <button
-              onClick={triggerImport}
-              disabled={importing}
-              className="group/import grid grid-cols-[auto_0fr] hover:grid-cols-[auto_1fr] items-center gap-1 rounded-full px-1.5 py-0.5 text-[12px] text-muted-foreground/35 hover:text-muted-foreground/70 hover:bg-muted/50 transition-all duration-200 cursor-pointer"
-            >
-              <Upload className="size-3" />
-              <span className="overflow-hidden opacity-0 group-hover/import:opacity-100 transition-opacity duration-200 whitespace-nowrap">
-                {t('import.classroom')}
-              </span>
-            </button>
-            {PPTX_IMPORT_ENABLED && (
-              <button
-                onClick={triggerPptxFileSelect}
-                disabled={pptxImporting}
-                className="group/import-pptx grid grid-cols-[auto_0fr] hover:grid-cols-[auto_1fr] items-center gap-1 rounded-full px-1.5 py-0.5 text-[12px] text-muted-foreground/35 hover:text-muted-foreground/70 hover:bg-muted/50 transition-all duration-200 cursor-pointer"
-              >
-                <Presentation className="size-3" />
-                <span className="overflow-hidden opacity-0 group-hover/import-pptx:opacity-100 transition-opacity duration-200 whitespace-nowrap">
-                  {t('import.pptx')}
-                </span>
-              </button>
-            )}
-            {/* New folder — round icon button, matches the import/upload affordances. */}
-            {!currentFolderId && !isFiltering && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!recentOpen) persistRecentOpen(true);
-                  setNewFolderOpen(true);
-                }}
-                aria-label={t('classroom.newFolderTitle')}
-                title={t('classroom.newFolderTitle')}
-                className="inline-flex items-center justify-center size-7 rounded-full bg-muted/40 text-muted-foreground ring-1 ring-border/50 hover:bg-muted hover:text-foreground hover:ring-border transition-[background-color,color,box-shadow] cursor-pointer"
-              >
-                <FolderPlus className="size-3.5" />
-              </button>
-            )}
-          </div>
-          <div className="flex-1 h-px bg-border/40 group-hover:bg-border/70 transition-colors" />
-        </div>
-
-        {/* Expandable content. Present from the first render, so it does not
+            {/* Expandable content. Present from the first render, so it does not
               play its expand animation then: the server-rendered skeleton must
               be visible without the page's scripts. */}
-        <AnimatePresence initial={false}>
-          {recentOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
-              className="w-full overflow-hidden"
-            >
-              {!hydrated ? (
-                <LibrarySkeleton />
-              ) : folders.length === 0 && classrooms.length === 0 && pendingRuns.length === 0 ? (
-                <div className="pt-8 pb-2 text-center text-[13px] text-muted-foreground/60">
-                  {t('classroom.emptyLibraryHint')}
-                </div>
-              ) : !isFiltering && currentFolderId && currentFolderClassrooms.length === 0 ? (
-                // Empty folder: hint directly below the centered path bar.
-                <div className="pt-8 text-center">
-                  <p className="text-[14px] text-muted-foreground">
-                    {t('classroom.emptyFolderHint')}
-                  </p>
-                </div>
-              ) : isFiltering && filteredClassrooms.length === 0 ? (
-                <div className="pt-8 pb-2 text-center text-[13px] text-muted-foreground/60">
-                  {isSearching
-                    ? t('classroom.searchEmpty')
-                    : visibility === 'public'
-                      ? t('sidebar.noPublic')
-                      : t('sidebar.noPrivate')}
-                </div>
-              ) : (
-                <div className="pt-8">
-                  {/* Breadcrumb — shown only while searching or filtering by
+            <AnimatePresence initial={false}>
+              {recentOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
+                  className="w-full overflow-hidden"
+                >
+                  {!hydrated ? (
+                    <LibrarySkeleton />
+                  ) : folders.length === 0 &&
+                    classrooms.length === 0 &&
+                    pendingRuns.length === 0 ? (
+                    <div className="pt-8 pb-2 text-center text-[13px] text-muted-foreground/60">
+                      {t('classroom.emptyLibraryHint')}
+                    </div>
+                  ) : !isFiltering && currentFolderId && currentFolderClassrooms.length === 0 ? (
+                    // Empty folder: hint directly below the centered path bar.
+                    <div className="pt-8 text-center">
+                      <p className="text-[14px] text-muted-foreground">
+                        {t('classroom.emptyFolderHint')}
+                      </p>
+                    </div>
+                  ) : isFiltering && filteredClassrooms.length === 0 ? (
+                    <div className="pt-8 pb-2 text-center text-[13px] text-muted-foreground/60">
+                      {isSearching
+                        ? t('classroom.searchEmpty')
+                        : visibility === 'public'
+                          ? t('sidebar.noPublic')
+                          : t('sidebar.noPrivate')}
+                    </div>
+                  ) : (
+                    <div className="pt-8">
+                      {/* Breadcrumb — shown only while searching or filtering by
                         visibility (the folder path already lives in the
                         centered header above). */}
-                  {isFiltering && (
-                    <div className="mb-4 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCurrentFolderId(undefined);
-                          setSearchQuery('');
-                          setVisibility('all');
-                        }}
-                        className="hover:text-foreground transition-colors"
-                      >
-                        {t('classroom.recentClassrooms')}
-                      </button>
-                      {visibility !== 'all' && (
-                        <>
-                          <ChevronRight className="size-3.5" />
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1',
-                              isSearching ? '' : 'text-foreground font-medium',
-                            )}
+                      {isFiltering && (
+                        <div className="mb-4 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCurrentFolderId(undefined);
+                              setSearchQuery('');
+                              setVisibility('all');
+                            }}
+                            className="hover:text-foreground transition-colors"
                           >
-                            {visibility === 'public' ? (
-                              <Globe className="size-3.5" />
-                            ) : (
-                              <Lock className="size-3.5" />
-                            )}
-                            {visibility === 'public' ? t('sidebar.public') : t('sidebar.private')}
+                            {t('classroom.recentClassrooms')}
+                          </button>
+                          {visibility !== 'all' && (
+                            <>
+                              <ChevronRight className="size-3.5" />
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1',
+                                  isSearching ? '' : 'text-foreground font-medium',
+                                )}
+                              >
+                                {visibility === 'public' ? (
+                                  <Globe className="size-3.5" />
+                                ) : (
+                                  <Lock className="size-3.5" />
+                                )}
+                                {visibility === 'public'
+                                  ? t('sidebar.public')
+                                  : t('sidebar.private')}
+                              </span>
+                            </>
+                          )}
+                          {isSearching && (
+                            <>
+                              <ChevronRight className="size-3.5" />
+                              <span className="text-foreground font-medium">
+                                {t('classroom.searchResults')}
+                              </span>
+                            </>
+                          )}
+                          <span className="ml-1.5 text-[12px] text-muted-foreground tabular-nums">
+                            ({filteredClassrooms.length})
                           </span>
-                        </>
+                        </div>
                       )}
-                      {isSearching && (
-                        <>
-                          <ChevronRight className="size-3.5" />
-                          <span className="text-foreground font-medium">
-                            {t('classroom.searchResults')}
-                          </span>
-                        </>
-                      )}
-                      <span className="ml-1.5 text-[12px] text-muted-foreground tabular-nums">
-                        ({filteredClassrooms.length})
-                      </span>
-                    </div>
-                  )}
 
-                  {/* No entrance when the grid first appears: it takes the
+                      {/* No entrance when the grid first appears: it takes the
                       skeleton's place, and fading or staggering it in would
                       flash an empty section in between. Switching views (and
                       cards added later) still animate. */}
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                      key={
-                        isFiltering
-                          ? `filter-${visibility}`
-                          : currentFolderId
-                            ? `folder-${currentFolderId}`
-                            : 'root'
-                      }
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.2 }}
-                      className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-8"
-                    >
-                      {/* Root + non-search: render folder tiles first. */}
-                      {!isFiltering &&
-                        currentFolderId === undefined &&
-                        folders.map((folder, i) => (
-                          <motion.div
-                            key={folder.id}
-                            initial={{ opacity: 0, y: 16 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.04, duration: 0.35, ease: 'easeOut' }}
-                          >
-                            <FolderCard
-                              folder={folder}
-                              courseCount={courseCountByFolder.get(folder.id) ?? 0}
-                              coverSlides={folderCovers.get(folder.id)?.slides ?? []}
-                              coverCandidates={folderCovers.get(folder.id)?.candidates ?? []}
-                              requestThumbnail={requestThumbnail}
-                              onOpen={() => setCurrentFolderId(folder.id)}
-                              onRename={handleRenameFolder(folder)}
-                              onDelete={(mode) => confirmDeleteFolder(folder, mode)}
-                              onDropCourse={(stageId) => handleMoveCourse(stageId, folder.id)}
-                            />
-                          </motion.div>
-                        ))}
-
-                      {/* Courses still being generated, before their course exists. */}
-                      {showPendingRuns &&
-                        pendingRuns.map((run) => (
-                          <motion.div
-                            key={run.id}
-                            initial={{ opacity: 0, y: 16 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.35, ease: 'easeOut' }}
-                          >
-                            <ClassroomCard
-                              classroom={pendingRunListItem(run)}
-                              formatDate={formatDate}
-                              runStatus={courseRunStatus(run)}
-                              pendingCourse
-                              onDelete={handleDelete}
-                              onRename={handleRename}
-                              confirmingDelete={pendingDeleteId === run.id}
-                              onConfirmDelete={() => confirmDelete(run.id)}
-                              onCancelDelete={() => setPendingDeleteId(null)}
-                              onClick={() => router.push(courseRunHref(run))}
-                            />
-                          </motion.div>
-                        ))}
-
-                      {/* Course tiles for the active view. */}
-                      {visibleClassrooms.map((classroom, i) => (
+                      <AnimatePresence mode="wait" initial={false}>
                         <motion.div
-                          key={classroom.id}
-                          initial={{ opacity: 0, y: 16 }}
+                          key={
+                            isFiltering
+                              ? `filter-${visibility}`
+                              : currentFolderId
+                                ? `folder-${currentFolderId}`
+                                : 'root'
+                          }
+                          initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: i * 0.04, duration: 0.35, ease: 'easeOut' }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.2 }}
+                          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-8"
                         >
-                          <ClassroomCard
-                            classroom={classroom}
-                            slide={thumbnails[classroom.id]}
-                            requestThumbnail={requestThumbnail}
-                            formatDate={formatDate}
-                            runStatus={(() => {
-                              const run = runByStageId.get(classroom.id);
-                              return run ? courseRunStatus(run) : null;
-                            })()}
-                            onDelete={handleDelete}
-                            onRename={handleRename}
-                            confirmingDelete={pendingDeleteId === classroom.id}
-                            onConfirmDelete={() => confirmDelete(classroom.id)}
-                            onCancelDelete={() => setPendingDeleteId(null)}
-                            onClick={() => {
-                              const run = runByStageId.get(classroom.id);
-                              router.push(run ? courseRunHref(run) : `/course/${classroom.id}`);
-                            }}
-                            overlay={
-                              <>
-                                <PublishToggle
-                                  isPublic={myPublicIds.has(classroom.id)}
-                                  disabled={runByStageId.has(classroom.id)}
-                                  onToggle={() => void handleTogglePublic(classroom.id)}
+                          {/* Root + non-search: render folder tiles first. */}
+                          {!isFiltering &&
+                            currentFolderId === undefined &&
+                            folders.map((folder, i) => (
+                              <motion.div
+                                key={folder.id}
+                                initial={{ opacity: 0, y: 16 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: i * 0.04, duration: 0.35, ease: 'easeOut' }}
+                              >
+                                <FolderCard
+                                  folder={folder}
+                                  courseCount={courseCountByFolder.get(folder.id) ?? 0}
+                                  coverSlides={folderCovers.get(folder.id)?.slides ?? []}
+                                  coverCandidates={folderCovers.get(folder.id)?.candidates ?? []}
+                                  requestThumbnail={requestThumbnail}
+                                  onOpen={() => setCurrentFolderId(folder.id)}
+                                  onRename={handleRenameFolder(folder)}
+                                  onDelete={(mode) => confirmDeleteFolder(folder, mode)}
+                                  onDropCourse={(stageId) => handleMoveCourse(stageId, folder.id)}
                                 />
-                                <MoveToFolderMenu
-                                  folders={folders}
-                                  currentFolderId={classroom.folderId}
-                                  onMove={(folderId) => handleMoveCourse(classroom.id, folderId)}
-                                  onCreateAndMove={handleCreateAndMove(classroom.id)}
+                              </motion.div>
+                            ))}
+
+                          {/* Courses still being generated, before their course exists. */}
+                          {showPendingRuns &&
+                            pendingRuns.map((run) => (
+                              <motion.div
+                                key={run.id}
+                                initial={{ opacity: 0, y: 16 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.35, ease: 'easeOut' }}
+                              >
+                                <ClassroomCard
+                                  classroom={pendingRunListItem(run)}
+                                  formatDate={formatDate}
+                                  runStatus={courseRunStatus(run)}
+                                  pendingCourse
+                                  onDelete={handleDelete}
+                                  onRename={handleRename}
+                                  confirmingDelete={pendingDeleteId === run.id}
+                                  onConfirmDelete={() => confirmDelete(run.id)}
+                                  onCancelDelete={() => setPendingDeleteId(null)}
+                                  onClick={() => router.push(courseRunHref(run))}
                                 />
-                                {/* Search view: show the owning folder as a badge. */}
-                                {isFiltering && classroom.folderId && (
-                                  <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-md bg-violet-500/80 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm pointer-events-none">
-                                    <Folder className="size-2.5" />
-                                    {folderNameById.get(classroom.folderId) ?? ''}
-                                  </span>
-                                )}
-                              </>
-                            }
-                          />
+                              </motion.div>
+                            ))}
+
+                          {/* Course tiles for the active view. */}
+                          {visibleClassrooms.map((classroom, i) => (
+                            <motion.div
+                              key={classroom.id}
+                              initial={{ opacity: 0, y: 16 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ delay: i * 0.04, duration: 0.35, ease: 'easeOut' }}
+                            >
+                              <ClassroomCard
+                                classroom={classroom}
+                                slide={thumbnails[classroom.id]}
+                                requestThumbnail={requestThumbnail}
+                                formatDate={formatDate}
+                                runStatus={(() => {
+                                  const run = runByStageId.get(classroom.id);
+                                  return run ? courseRunStatus(run) : null;
+                                })()}
+                                onDelete={handleDelete}
+                                onRename={handleRename}
+                                confirmingDelete={pendingDeleteId === classroom.id}
+                                onConfirmDelete={() => confirmDelete(classroom.id)}
+                                onCancelDelete={() => setPendingDeleteId(null)}
+                                onClick={() => {
+                                  const run = runByStageId.get(classroom.id);
+                                  router.push(run ? courseRunHref(run) : `/course/${classroom.id}`);
+                                }}
+                                overlay={
+                                  <>
+                                    <PublishToggle
+                                      isPublic={myPublicIds.has(classroom.id)}
+                                      disabled={runByStageId.has(classroom.id)}
+                                      onToggle={() => void handleTogglePublic(classroom.id)}
+                                    />
+                                    <MoveToFolderMenu
+                                      folders={folders}
+                                      currentFolderId={classroom.folderId}
+                                      onMove={(folderId) =>
+                                        handleMoveCourse(classroom.id, folderId)
+                                      }
+                                      onCreateAndMove={handleCreateAndMove(classroom.id)}
+                                    />
+                                    {/* Search view: show the owning folder as a badge. */}
+                                    {isFiltering && classroom.folderId && (
+                                      <span className="absolute bottom-2 left-2 z-10 inline-flex items-center gap-1 rounded-md bg-violet-500/80 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm pointer-events-none">
+                                        <Folder className="size-2.5" />
+                                        {folderNameById.get(classroom.folderId) ?? ''}
+                                      </span>
+                                    )}
+                                  </>
+                                }
+                              />
+                            </motion.div>
+                          ))}
                         </motion.div>
-                      ))}
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
+                      </AnimatePresence>
+                    </div>
+                  )}
+                </motion.div>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            </AnimatePresence>
+          </div>
 
           <NewFolderDialog
             open={newFolderOpen}
@@ -1243,291 +1245,6 @@ function HomePage() {
           />
         </div>
       </div>
-    </div>
-  );
-}
-
-// ─── Greeting Bar — avatar + "Hi, Name", click to edit in-place ────
-const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
-
-function isCustomAvatar(src: string) {
-  return src.startsWith('data:');
-}
-
-function GreetingBar() {
-  const { t } = useI18n();
-  const avatar = useUserProfileStore((s) => s.avatar);
-  const nickname = useUserProfileStore((s) => s.nickname);
-  const bio = useUserProfileStore((s) => s.bio);
-  const setAvatar = useUserProfileStore((s) => s.setAvatar);
-  const setNickname = useUserProfileStore((s) => s.setNickname);
-  const setBio = useUserProfileStore((s) => s.setBio);
-
-  const [open, setOpen] = useState(false);
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState('');
-  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
-  const nameInputRef = useRef<HTMLInputElement>(null);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const displayName = nickname || t('profile.defaultNickname');
-
-  // Click-outside to collapse
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setEditingName(false);
-        setAvatarPickerOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
-
-  const startEditName = () => {
-    setNameDraft(nickname);
-    setEditingName(true);
-    setTimeout(() => nameInputRef.current?.focus(), 50);
-  };
-
-  const commitName = () => {
-    setNickname(nameDraft.trim());
-    setEditingName(false);
-  };
-
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > MAX_AVATAR_SIZE) {
-      toast.error(t('profile.fileTooLarge'));
-      return;
-    }
-    if (!file.type.startsWith('image/')) {
-      toast.error(t('profile.invalidFileType'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 128;
-        canvas.height = 128;
-        const ctx = canvas.getContext('2d')!;
-        const scale = Math.max(128 / img.width, 128 / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.drawImage(img, (128 - w) / 2, (128 - h) / 2, w, h);
-        setAvatar(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  return (
-    <div ref={containerRef} className="relative pl-4 pr-2 pt-3.5 pb-1 w-auto">
-      <input
-        ref={avatarInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleAvatarUpload}
-      />
-
-      {/* ── Collapsed pill (always in flow) ── */}
-      {!open && (
-        <div
-          className="flex items-center gap-2.5 cursor-pointer transition-all duration-200 group rounded-full px-2.5 py-1.5 border border-border/50 text-muted-foreground/70 hover:text-foreground hover:bg-muted/60 active:scale-[0.97]"
-          onClick={() => setOpen(true)}
-        >
-          <div className="shrink-0 relative">
-            <div className="size-8 rounded-full overflow-hidden ring-[1.5px] ring-border/30 group-hover:ring-violet-400/60 dark:group-hover:ring-violet-400/40 transition-all duration-300">
-              <img src={avatar} alt="" className="size-full object-cover" />
-            </div>
-            <div className="absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full bg-white dark:bg-slate-800 border border-border/40 flex items-center justify-center opacity-60 group-hover:opacity-100 transition-opacity">
-              <Pencil className="size-[7px] text-muted-foreground/70" />
-            </div>
-          </div>
-          <div className="flex-1 min-w-0">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="leading-none select-none flex items-center gap-1">
-                  <span className="text-[13px] font-semibold text-foreground/85 group-hover:text-foreground transition-colors">
-                    {t('home.greetingWithName', { name: displayName })}
-                  </span>
-                  <ChevronDown className="size-3 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors shrink-0" />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={4}>
-                {t('profile.editTooltip')}
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
-      )}
-
-      {/* ── Expanded panel (absolute, floating) ── */}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.97 }}
-            transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
-            className="absolute left-4 top-3.5 z-50 w-64"
-          >
-            <div className="rounded-2xl bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm ring-1 ring-black/[0.04] dark:ring-white/[0.06] shadow-[0_1px_8px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_1px_8px_-2px_rgba(0,0,0,0.3)] px-2.5 py-2">
-              {/* ── Row: avatar + name ── */}
-              <div
-                className="flex items-center gap-2.5 cursor-pointer transition-all duration-200"
-                onClick={() => {
-                  setOpen(false);
-                  setEditingName(false);
-                  setAvatarPickerOpen(false);
-                }}
-              >
-                {/* Avatar */}
-                <div
-                  className="shrink-0 relative cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setAvatarPickerOpen(!avatarPickerOpen);
-                  }}
-                >
-                  <div className="size-8 rounded-full overflow-hidden ring-[1.5px] ring-violet-300/70 dark:ring-violet-500/40 transition-all duration-300">
-                    <img src={avatar} alt="" className="size-full object-cover" />
-                  </div>
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full bg-white dark:bg-slate-800 border border-border/60 flex items-center justify-center"
-                  >
-                    <ChevronDown
-                      className={cn(
-                        'size-2 text-muted-foreground/70 transition-transform duration-200',
-                        avatarPickerOpen && 'rotate-180',
-                      )}
-                    />
-                  </motion.div>
-                </div>
-
-                {/* Text */}
-                <div className="flex-1 min-w-0">
-                  {editingName ? (
-                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        ref={nameInputRef}
-                        value={nameDraft}
-                        onChange={(e) => setNameDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') commitName();
-                          if (e.key === 'Escape') {
-                            setEditingName(false);
-                          }
-                        }}
-                        onBlur={commitName}
-                        maxLength={20}
-                        placeholder={t('profile.defaultNickname')}
-                        className="flex-1 min-w-0 h-6 bg-transparent border-b border-border/80 text-[13px] font-semibold text-foreground outline-none placeholder:text-muted-foreground/40"
-                      />
-                      <button
-                        onClick={commitName}
-                        className="shrink-0 size-5 rounded flex items-center justify-center text-violet-500 hover:bg-violet-100 dark:hover:bg-violet-900/30"
-                      >
-                        <Check className="size-3" />
-                      </button>
-                    </div>
-                  ) : (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startEditName();
-                      }}
-                      className="group/name inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span className="text-[13px] font-semibold text-foreground/85 group-hover/name:text-foreground transition-colors">
-                        {displayName}
-                      </span>
-                      <Pencil className="size-2.5 text-muted-foreground/30 opacity-0 group-hover/name:opacity-100 transition-opacity" />
-                    </span>
-                  )}
-                </div>
-
-                {/* Collapse arrow */}
-                <motion.div
-                  initial={{ opacity: 0, y: -2 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="shrink-0 size-6 rounded-full flex items-center justify-center hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
-                >
-                  <ChevronUp className="size-3.5 text-muted-foreground/50" />
-                </motion.div>
-              </div>
-
-              {/* ── Expandable content ── */}
-              <div className="pt-2" onClick={(e) => e.stopPropagation()}>
-                {/* Avatar picker */}
-                <AnimatePresence>
-                  {avatarPickerOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.15, ease: 'easeInOut' }}
-                      className="overflow-hidden"
-                    >
-                      <div className="p-1 pb-2.5 flex items-center gap-1.5 flex-wrap">
-                        {AVATAR_OPTIONS.map((url) => (
-                          <button
-                            key={url}
-                            onClick={() => setAvatar(url)}
-                            className={cn(
-                              'size-7 rounded-full overflow-hidden bg-gray-50 dark:bg-gray-800 cursor-pointer transition-all duration-150',
-                              'hover:scale-110 active:scale-95',
-                              avatar === url
-                                ? 'ring-2 ring-violet-400 dark:ring-violet-500 ring-offset-0'
-                                : 'hover:ring-1 hover:ring-muted-foreground/30',
-                            )}
-                          >
-                            <img src={url} alt="" className="size-full" />
-                          </button>
-                        ))}
-                        <label
-                          className={cn(
-                            'size-7 rounded-full flex items-center justify-center cursor-pointer transition-all duration-150 border border-dashed',
-                            'hover:scale-110 active:scale-95',
-                            isCustomAvatar(avatar)
-                              ? 'ring-2 ring-violet-400 dark:ring-violet-500 ring-offset-0 border-violet-300 dark:border-violet-600 bg-violet-50 dark:bg-violet-900/30'
-                              : 'border-muted-foreground/30 text-muted-foreground/50 hover:border-muted-foreground/50',
-                          )}
-                          onClick={() => avatarInputRef.current?.click()}
-                          title={t('profile.uploadAvatar')}
-                        >
-                          <ImagePlus className="size-3" />
-                        </label>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Bio */}
-                <UITextarea
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder={t('profile.bioPlaceholder')}
-                  maxLength={200}
-                  rows={2}
-                  className="resize-none border-border/40 bg-transparent min-h-[72px] !text-[13px] !leading-relaxed placeholder:!text-[11px] placeholder:!leading-relaxed focus-visible:ring-1 focus-visible:ring-border/60"
-                />
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

@@ -2,11 +2,19 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { SettingsDialog } from '@/components/settings';
+import dynamic from 'next/dynamic';
 import { Rail, RAIL_ITEMS } from './rail';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
 import './shell.css';
+
+// Settings pulls in the model/voice panels and charts: fetched the first time it is opened.
+const SettingsDialog = dynamic(
+  () => import('@/components/settings').then((m) => m.SettingsDialog),
+  {
+    ssr: false,
+  },
+);
 
 const CRUMBS: [string, string][] = [
   ['/workspace', 'Study'],
@@ -20,6 +28,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const openSettings = () => {
+    setSettingsLoaded(true);
+    setSettingsOpen(true);
+  };
   const [online, setOnline] = useState(true);
 
   useEffect(() => {
@@ -37,28 +50,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-      const want = e.key === ',' ? 'Ctrl+,' : `Ctrl+${e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
+      const want =
+        e.key === ',' ? 'Ctrl+,' : `Ctrl+${e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
       const item = RAIL_ITEMS.find((i) => i.key === want);
       if (!item) return;
       e.preventDefault();
       if (item.href) router.push(item.href);
-      else setSettingsOpen(true);
+      else {
+        setSettingsLoaded(true);
+        setSettingsOpen(true);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [router]);
 
-  const crumb = pathname === '/' ? 'Home' : (CRUMBS.find(([p]) => pathname.startsWith(p))?.[1] ?? '');
+  const crumb =
+    pathname === '/' ? 'Home' : (CRUMBS.find(([p]) => pathname.startsWith(p))?.[1] ?? '');
 
   return (
     <div className="ll-shell">
       <TitleBar crumb={crumb} online={online} />
       <div className="flex min-h-0 flex-1">
-        <Rail onSettings={() => setSettingsOpen(true)} />
+        <Rail onSettings={openSettings} />
         <main className="ll-sheet">{children}</main>
       </div>
       <StatusBar />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      {settingsLoaded && <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />}
     </div>
   );
 }

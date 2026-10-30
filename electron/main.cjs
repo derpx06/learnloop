@@ -118,6 +118,8 @@ async function boot() {
     PORT: String(PORT),
     HOSTNAME: '127.0.0.1',
     LEARNLOOP_TOKEN: TOKEN, // see lib/server/local-gate.ts
+    // Background job pollers default to every second; a lesson app does not need that on a weak laptop.
+    OPENMAIC_AGENT_RUNTIME_SCAN_INTERVAL_MS: '5000',
     // Provider credential files must live here (lib/ai/vertex-oauth.ts). Unset in dev so existing paths keep working.
     ...(DEV ? {} : { LEARNLOOP_CREDENTIALS_DIR: path.join(app.getPath('userData'), 'credentials') }),
     // Packaged: the install dir is read-only, so every file the server writes goes to the user's data folder.
