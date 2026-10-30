@@ -33,7 +33,9 @@ writeFileSync(
       productName: 'LearnLoop',
       version: pkg.version.replace(/-.*/, ''),
       description: 'Adaptive, playful learning on your own computer',
-      author: 'Team CodeCrafts',
+      // Linux packages need a maintainer contact: replace with the real publisher address before a public release.
+      author: { name: 'Team CodeCrafts', email: 'learnloop@users.noreply.github.com' },
+      homepage: pkg.homepage,
       main: 'electron/main.cjs',
       // Only what the Electron main process imports; the server brings its own traced modules.
       dependencies: { 'embedded-postgres': dep('embedded-postgres'), pg: dep('pg') },
@@ -42,6 +44,9 @@ writeFileSync(
     2,
   ),
 );
+// Legal files shown to users (installer folder and Help menu).
+for (const f of ['LICENSE', 'PRIVACY.md']) cpSync(path.join(root, f), path.join(app, f));
+execSync(`node scripts/gen-third-party-notices.mjs "${path.join(app, 'THIRD_PARTY_NOTICES.md')}"`, { cwd: root, stdio: 'inherit' });
 // npm (not pnpm): a flat, real node_modules. Install scripts run, which link the PostgreSQL binaries' libraries.
 execSync('npm install --omit=dev --no-audit --no-fund', { cwd: app, stdio: 'inherit' });
 console.log(`staged -> ${out}`);

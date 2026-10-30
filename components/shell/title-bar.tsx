@@ -22,15 +22,8 @@ export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) 
         className="flex shrink-0 items-center justify-center"
         style={{ width: mac ? 'calc(var(--ll-rail) + 36px)' : 'var(--ll-rail)' }}
       >
-        <div
-          className="flex size-5 items-center justify-center"
-          style={{ borderRadius: 7, background: 'var(--ll-accent)' }}
-        >
-          <div
-            className="size-2 rounded-full"
-            style={{ border: '2px solid var(--ll-on-accent)' }}
-          />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/learnloop-mark.svg" alt="" className="size-5 rounded-[6px]" />
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="text-[13px] font-extrabold tracking-tight">LearnLoop</span>

@@ -1,8 +1,10 @@
 appId: ai.learnloop.desktop
 productName: LearnLoop
+copyright: Copyright (c) 2026 Team CodeCrafts
 directories:
   # scripts/stage-desktop.mjs builds build/app (Electron main + production node_modules) and build/server.
   app: build/app
+  buildResources: electron/resources
   output: dist
 # The embedded PostgreSQL binaries and the Next server are plain files executed from disk, so no asar.
 asar: false
@@ -13,8 +15,20 @@ extraResources:
 linux:
   target: [AppImage, deb]
   category: Education
+  icon: icon.png
+  desktop:
+    Name: LearnLoop
+    Comment: Adaptive, playful learning on your own computer
 win:
   target: nsis
+  icon: icon.ico
 mac:
   target: dmg
   category: public.app-category.education
+  icon: icon.png
+  # The voice tutor listens through the microphone: macOS needs this text or it silently blocks access.
+  extendInfo:
+    NSMicrophoneUsageDescription: LearnLoop uses the microphone so you can talk to Neo, your tutor.
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

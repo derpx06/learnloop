@@ -185,6 +185,7 @@ function createWindow() {
     minHeight: 640,
     show: false,
     backgroundColor: '#141312',
+    icon: path.join(__dirname, 'resources', 'icon.png'),
     // Custom 38px titlebar is drawn by the renderer (components/shell/title-bar.tsx).
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 16, y: 12 } }

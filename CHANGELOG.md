@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.0-beta.1] - Unreleased
+
+First desktop release.
+
+### Added
+- Electron desktop app for Windows, macOS and Linux with an embedded PostgreSQL; no account, no server.
+- New design: LearnLoop theme, window shell, Library, first-run welcome, English and Hindi.
+- Playful learning: XP, levels, streaks, quiz confetti, Neo reactions, Neo loading screens.
+- Vertex AI Gemini speech (TTS); Gemini 3.5 models through Vertex.
+- App logo and icons.
+
+### Security
+- Every request must carry a per-launch token; Host/Origin checks; locked navigation; Content-Security-Policy; random ports and database password.
+
+### Removed
+- Login and access code, public course discovery, MP4 video export, Chromium render service, Docker deployment.
+
 ## [Unreleased]
 
 ### Bug Fixes
