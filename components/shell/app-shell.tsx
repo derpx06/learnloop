@@ -3,9 +3,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import type { SettingsSection } from '@/lib/types/settings';
 import { Rail, RAIL_ITEMS } from './rail';
 import { StatusBar } from './status-bar';
 import { TitleBar } from './title-bar';
+import { WelcomeDialog } from './welcome-dialog';
 import './shell.css';
 
 // Settings pulls in the model/voice panels and charts: fetched the first time it is opened.
@@ -29,7 +31,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const openSettings = () => {
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
+  const openSettings = (section?: SettingsSection) => {
+    setSettingsSection(section);
     setSettingsLoaded(true);
     setSettingsOpen(true);
   };
@@ -72,11 +76,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="ll-shell">
       <TitleBar crumb={crumb} online={online} />
       <div className="flex min-h-0 flex-1">
-        <Rail onSettings={openSettings} />
+        <Rail onSettings={() => openSettings()} />
         <main className="ll-sheet">{children}</main>
       </div>
       <StatusBar />
-      {settingsLoaded && <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />}
+      {settingsLoaded && (
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          initialSection={settingsSection}
+        />
+      )}
+      <WelcomeDialog onOpenSettings={openSettings} />
     </div>
   );
 }

@@ -94,7 +94,7 @@ export function Rail({ onSettings }: { onSettings: () => void }) {
         style={{ background: 'var(--ll-surface)' }}
         title="Neo"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        { }
         <img className="neo mt-1 h-auto w-[34px]" src="/mascot/idle/0.png" alt="Neo, waiting" />
       </div>
     </nav>

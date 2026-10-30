@@ -2619,5 +2619,19 @@
       "t5": "Counting the stars on your quiz…",
       "t6": "Almost there, hang on!"
     }
+  },
+  "welcome": {
+    "title": "Welcome to LearnLoop",
+    "body": "Neo needs three things to teach you. Set them up now, or any time later in Settings.",
+    "llm": "A language model",
+    "llmHint": "Writes your courses and answers your questions",
+    "tts": "A voice",
+    "ttsHint": "Reads each lesson aloud",
+    "asr": "Listening",
+    "asrHint": "Lets you talk to Neo instead of typing",
+    "ready": "Ready",
+    "needsSetup": "Needs setup",
+    "setUp": "Set up",
+    "skip": "Skip for now"
   }
 }
