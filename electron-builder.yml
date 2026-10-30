@@ -1,25 +1,15 @@
 appId: ai.learnloop.desktop
 productName: LearnLoop
 directories:
+  # scripts/stage-desktop.mjs builds build/app (Electron main + production node_modules) and build/server.
+  app: build/app
   output: dist
-# The Next standalone server and the embedded PostgreSQL binaries are plain files, so no asar
-# (Postgres must be executed from disk).
+# The embedded PostgreSQL binaries and the Next server are plain files executed from disk, so no asar.
 asar: false
 npmRebuild: false
-files:
-  - electron/**
-  - package.json
-  - node_modules/embedded-postgres/**
-  - node_modules/@embedded-postgres/**
-  - node_modules/.pnpm/embedded-postgres*/**
-  - node_modules/.pnpm/@embedded-postgres*/**
 extraResources:
-  - from: .next/standalone
+  - from: build/server
     to: server
-  - from: .next/static
-    to: server/.next/static
-  - from: public
-    to: server/public
 linux:
   target: [AppImage, deb]
   category: Education

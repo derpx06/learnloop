@@ -29,7 +29,10 @@
     "eval:orchestration:answering": "tsx eval/orchestration/answering-runner.ts",
     "eval:orchestration:answer-content": "tsx eval/orchestration/answer-content-runner.ts",
     "desktop:dev": "LEARNLOOP_DEV=1 electron .",
-    "build:lowmem": "LEARNLOOP_LOW_MEM=1 NODE_OPTIONS=--max-old-space-size=3072 sh -c 'node scripts/assert-vendor-maic-importer.mjs && node scripts/build-standalone-player.mjs && next build --webpack'"
+    "build:lowmem": "LEARNLOOP_LOW_MEM=1 NODE_OPTIONS=--max-old-space-size=3072 sh -c 'node scripts/assert-vendor-maic-importer.mjs && node scripts/build-standalone-player.mjs && next build --webpack'",
+    "desktop:stage": "node scripts/stage-desktop.mjs",
+    "desktop:pack": "pnpm desktop:stage && electron-builder --dir",
+    "desktop:dist": "pnpm desktop:stage && electron-builder"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.103",
