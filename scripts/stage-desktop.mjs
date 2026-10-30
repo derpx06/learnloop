@@ -5,6 +5,7 @@
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { relinkStandalone } from './relink-standalone.mjs';
 
 const root = process.cwd();
 const out = path.join(root, 'build');
@@ -17,7 +18,15 @@ if (!existsSync(path.join(standalone, 'server.js'))) {
 
 rmSync(out, { recursive: true, force: true });
 const server = path.join(out, 'server');
-cpSync(standalone, server, { recursive: true, dereference: true });
+// verbatimSymlinks: without it Node rewrites the standalone's relative links as absolute paths into this machine's
+// .next/standalone folder, and the packaged server cannot find its own modules anywhere else.
+cpSync(standalone, server, { recursive: true, verbatimSymlinks: true });
+const { fixed, bad } = relinkStandalone(server, standalone);
+if (bad.length) {
+  console.error(`The staged server has ${bad.length} broken or outside symlink(s):\n${bad.slice(0, 10).join('\n')}`);
+  process.exit(1);
+}
+console.log(`server links OK (${fixed} rewritten as relative)`);
 cpSync(path.join(root, '.next', 'static'), path.join(server, '.next', 'static'), { recursive: true });
 cpSync(path.join(root, 'public'), path.join(server, 'public'), { recursive: true });
 

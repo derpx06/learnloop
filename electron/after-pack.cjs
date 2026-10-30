@@ -10,5 +10,6 @@ exports.default = async function afterPack(context) {
       ? path.join(appOutDir, `${packager.appInfo.productFilename}.app`, 'Contents', 'Resources')
       : path.join(appOutDir, 'resources');
   const from = path.join(packager.projectDir, 'server');
-  fs.cpSync(from, path.join(resources, 'server'), { recursive: true, dereference: true });
+  // verbatimSymlinks keeps the server's relative module links relative (see scripts/stage-desktop.mjs).
+  fs.cpSync(from, path.join(resources, 'server'), { recursive: true, verbatimSymlinks: true });
 };
