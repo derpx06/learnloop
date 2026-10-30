@@ -164,7 +164,12 @@ async function createServerPersistenceProvider(
  */
 export function getServerPersistenceProvider(
   connectionString: string,
-  poolFactory: PersistencePoolFactory = (value) => new Pool({ connectionString: value }),
+  poolFactory: PersistencePoolFactory = (value) =>
+    new Pool({
+      connectionString: value,
+      // Embedded PGlite serves one connection at a time (see electron/).
+      ...(process.env.PERSISTENCE_POOL_MAX ? { max: Number(process.env.PERSISTENCE_POOL_MAX) } : {}),
+    }),
 ): Promise<ServerPersistenceProvider> {
   const key = connectionString.trim();
   if (providerState.providerPromise && providerState.connectionString === key) {

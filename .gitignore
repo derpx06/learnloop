@@ -97,3 +97,9 @@ e2e/__screenshots-619/
 
 # Local Google OAuth credentials
 /service.json
+
+# LearnLoop desktop: local runtime data and build output
+/.data/
+/data/usage/
+*.tsbuildinfo
+/dist/

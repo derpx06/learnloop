@@ -1,0 +1,30 @@
+appId: ai.learnloop.desktop
+productName: LearnLoop
+directories:
+  output: dist
+# The Next standalone server and the embedded PostgreSQL binaries are plain files, so no asar
+# (Postgres must be executed from disk).
+asar: false
+npmRebuild: false
+files:
+  - electron/**
+  - package.json
+  - node_modules/embedded-postgres/**
+  - node_modules/@embedded-postgres/**
+  - node_modules/.pnpm/embedded-postgres*/**
+  - node_modules/.pnpm/@embedded-postgres*/**
+extraResources:
+  - from: .next/standalone
+    to: server
+  - from: .next/static
+    to: server/.next/static
+  - from: public
+    to: server/public
+linux:
+  target: [AppImage, deb]
+  category: Education
+win:
+  target: nsis
+mac:
+  target: dmg
+  category: public.app-category.education

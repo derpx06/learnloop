@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+const LOW_MEM = process.env.LEARNLOOP_LOW_MEM === '1';
+
 const nextConfig: NextConfig = {
   env: {
     // Pin even the unset/default value in both client and server bundles.
@@ -28,6 +30,8 @@ const nextConfig: NextConfig = {
     ],
   },
   typescript: {
+    // Low-memory builds skip the in-build type check; run `npx tsc --noEmit` separately.
+    ignoreBuildErrors: LOW_MEM,
     tsconfigPath: process.env.NODE_ENV === 'production' ? 'tsconfig.build.json' : 'tsconfig.json',
   },
   transpilePackages: ['mathml2omml', 'pptxgenjs', '@openmaic/importer'],
@@ -52,6 +56,8 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     proxyClientMaxBodySize: '200mb',
+    // `pnpm build:lowmem`: one worker and leaner webpack, for laptops with little free RAM.
+    ...(LOW_MEM ? { cpus: 1, webpackMemoryOptimizations: true, webpackBuildWorker: false } : {}),
   },
   async headers() {
     const extraAncestors = process.env.ALLOWED_FRAME_ANCESTORS?.trim();

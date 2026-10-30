@@ -34,7 +34,9 @@
     "eval:outline-language": "tsx eval/outline-language/runner.ts",
     "eval:orchestration": "tsx eval/orchestration/runner.ts",
     "eval:orchestration:answering": "tsx eval/orchestration/answering-runner.ts",
-    "eval:orchestration:answer-content": "tsx eval/orchestration/answer-content-runner.ts"
+    "eval:orchestration:answer-content": "tsx eval/orchestration/answer-content-runner.ts",
+    "desktop:dev": "LEARNLOOP_DEV=1 electron .",
+    "build:lowmem": "LEARNLOOP_LOW_MEM=1 NODE_OPTIONS=--max-old-space-size=3072 sh -c 'node scripts/assert-vendor-maic-importer.mjs && node scripts/build-standalone-player.mjs && next build --webpack'"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.103",
@@ -55,6 +57,8 @@
     "@copilotkit/runtime": "^1.51.2",
     "@earendil-works/pi-agent-core": "0.78.0",
     "@earendil-works/pi-ai": "0.78.0",
+    "@electric-sql/pglite-socket": "^0.2.16",
+    "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource/jetbrains-mono": "^5.2.8",
     "@fontsource/literata": "^5.2.8",
@@ -99,6 +103,7 @@
     "dexie": "^4.2.1",
     "docx": "9.4.1",
     "echarts": "^6.0.0",
+    "embedded-postgres": "18.4.0-beta.17",
     "embla-carousel-react": "^8.6.0",
     "es-module-lexer": "^2.0.0",
     "file-saver": "^2.0.5",
@@ -191,6 +196,7 @@
     "@types/react-dom": "^19",
     "@types/sanitize-html": "^2.16.1",
     "@types/tinycolor2": "^1.4.6",
+    "electron": "^45.1.0",
     "esbuild": "0.27.7",
     "eslint": "^9",
     "eslint-config-next": "16.2.11",
@@ -215,5 +221,6 @@
       "unrs-resolver"
     ]
   },
-  "packageManager": "pnpm@10.28.0+sha512.05df71d1421f21399e053fde567cea34d446fa02c76571441bfc1c7956e98e363088982d940465fd34480d4d90a0668bc12362f8aa88000a64e83d0b0e47be48"
+  "packageManager": "pnpm@10.28.0+sha512.05df71d1421f21399e053fde567cea34d446fa02c76571441bfc1c7956e98e363088982d940465fd34480d4d90a0668bc12362f8aa88000a64e83d0b0e47be48",
+  "main": "electron/main.cjs"
 }
