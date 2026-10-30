@@ -29,11 +29,4 @@ import '@fontsource/source-serif-4/700.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 
-// Chinese — @fontsource unicode-range-subsets these, so each loads lazily.
-import '@fontsource/noto-sans-sc/400.css';
-import '@fontsource/noto-sans-sc/700.css';
-import '@fontsource/noto-serif-sc/400.css';
-import '@fontsource/noto-serif-sc/700.css';
-import '@fontsource/lxgw-wenkai/500.css';
-import '@fontsource/lxgw-wenkai/700.css';
-import '@fontsource/zcool-kuaile/400.css';
+// Chinese fonts are not bundled (about 220 MB of font files); slides in Chinese use the system font.
