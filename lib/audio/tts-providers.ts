@@ -93,6 +93,7 @@
  * - URL-based: For providers returning audio URL (download in second step)
  */
 
+import { isVertexOAuthCredentialRef, withVertexOAuth } from '@/lib/ai/vertex-oauth';
 import type { TTSModelConfig } from './types';
 import { isCustomTTSProvider } from './types';
 import {
@@ -1211,6 +1212,11 @@ async function generateGoogleTTS(
   const modelId = config.modelId || TTS_PROVIDERS['google-tts'].defaultModelId;
   const voice = config.voice || DEFAULT_TTS_VOICES['google-tts'] || 'Kore';
 
+  // Vertex AI: OAuth bearer (a `vertex-oauth-file:` ref as the key) and generateContent.
+  if (isVertexOAuthCredentialRef(config.apiKey)) {
+    return generateVertexGeminiTTS(config, baseUrl, modelId, voice, text, signal);
+  }
+
   const response = await ttsFetch(config, `${baseUrl}/interactions`, {
     method: 'POST',
     headers: {
@@ -1250,6 +1256,49 @@ async function generateGoogleTTS(
     audio: pcmS16leMonoToWav(pcm, audio.sampleRate),
     format: 'wav',
   };
+}
+
+/** Gemini TTS on Vertex AI (`models/{id}:generateContent`), authorised with the OAuth credential file. */
+async function generateVertexGeminiTTS(
+  config: TTSModelConfig,
+  baseUrl: string,
+  modelId: string,
+  voice: string,
+  text: string,
+  signal: AbortSignal,
+): Promise<TTSGenerationResult> {
+  const authed = withVertexOAuth(config.apiKey!, (input, init) =>
+    ttsFetch(config, String(input), init ?? {}),
+  );
+  const project = /\/projects\/([^/]+)/.exec(baseUrl)?.[1];
+  const response = await authed(`${baseUrl}/${modelId}:generateContent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...(project ? { 'x-goog-user-project': project } : {}),
+    },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+      },
+    }),
+    signal,
+  });
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throwIfTtsRateLimited('Vertex', response.status, response.headers?.get('retry-after'));
+    throw new Error(`Vertex Gemini TTS API error: ${errorText || response.statusText}`);
+  }
+  const payload = (await response.json().catch(() => null)) as {
+    candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[];
+  } | null;
+  const inline = payload?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+  if (!inline?.data) throw new Error('Vertex Gemini TTS API error: response missing audio data');
+  const pcm = new Uint8Array(Buffer.from(inline.data, 'base64'));
+  if (pcm.byteLength === 0) throw new Error('Vertex Gemini TTS API error: empty audio payload');
+  return { audio: pcmS16leMonoToWav(pcm, sampleRateFromL16Mime(inline.mimeType)), format: 'wav' };
 }
 
 /**
