@@ -278,3 +278,8 @@ app.on('before-quit', (e) => {
   void shutdown().finally(() => app.quit());
 });
 app.on('window-all-closed', () => app.quit());
+
+// Closed by the OS (logout, shutdown, kill): go through the normal quit so the server and database stop too,
+// and never leave the server behind if the process ends abruptly.
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => app.quit());
+process.on('exit', () => server?.kill());

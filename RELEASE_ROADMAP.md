@@ -11,10 +11,10 @@ Status date: 2026-10-31. Target: public beta (1.0.0-beta.1) as soon as the gates
 | Privacy | Documented | `PRIVACY.md`; no analytics SDK in the code; data local |
 | Licensing | Partly done | MIT kept with OpenMAIC credit; `THIRD_PARTY_NOTICES.md` generated at packaging; **mascot/avatar/logo asset ownership to confirm** |
 | Branding | Done | Logo (`electron/resources/logo.svg`), icons (png/ico), favicon, titlebar mark, product name |
-| Installer | Configured, **not yet built** | electron-builder + staging script + CI; local builds are killed by low RAM, so CI is the path |
+| Installer | **Unpacked Linux app builds and runs** | `pnpm build:lowmem` succeeded; `electron-builder --dir` produced a 543 MB unpacked app (about 200 MB of Electron, 210 MB server, 60 MB main process and database binaries); `.AppImage`/`.deb`/`.exe`/`.dmg` still to be built in CI |
 | Signing / notarization | **Not started** | Windows SmartScreen and macOS Gatekeeper warn on unsigned apps |
 | Auto-update | Not planned for beta | Manual download; revisit for 1.0 |
-| Performance | Unmeasured | Budgets: start < 4 s, idle < 350 MB, installer < 150 MB |
+| Performance | Measured once (Linux, packaged, fresh profile) | **Start: healthy in 1.9 to 3.6 s (meets < 4 s). Idle memory: about 500 MB real (PSS): Next server 148, Electron main 118, renderer 106, GPU 47, utility 28, Postgres about 50. Over the 350 MB goal.** Installer size not yet measured |
 | Accessibility / i18n | Partial | Hindi complete (86 keys added); shell/play components need aria labels and a screen-reader pass |
 | QA | Plan written, not executed | `electron/TEST_PLAN.md` sections 1 to 8 |
 | Docs / support | README, PRIVACY, CHANGELOG done | Need install guide with screenshots, FAQ, issue template |
@@ -26,6 +26,8 @@ Status date: 2026-10-31. Target: public beta (1.0.0-beta.1) as soon as the gates
 Security hardening, dead-code removal, packaged-path fixes, logo and icons, privacy policy, README, changelog, CI workflow.
 
 ### R1: First real build (1 to 2 days)
+**Progress (2026-10-31):** production build passes locally (`pnpm build:lowmem`, webpack; two webpack-only blockers fixed: instrumentation edge bundle, `node:crypto` in browser bundles). Packaged app launched on a fresh profile: welcome dialog shows, database created, server healthy in under 4 s. Fixed on the way: electron-builder drops `node_modules` from `extraResources` (server now copied in an `afterPack` hook); builder no longer scans the repo's `node_modules`; Electron server is stopped on SIGTERM/SIGINT.
+**Open:** run CI for AppImage/deb/exe/dmg; reduce idle memory (ideas: lazy-start generation runners until first use, smaller renderer heap, fewer DB pool connections, drop the separate utility/zygote overhead is not possible with the sandbox on); decide whether 350 MB stays the goal or becomes 500 MB for Electron + embedded Postgres; ~8 API route files export non-route constants (Next type validation; CI skips it, clean up later).
 - Push `desktop` to GitHub; run **Desktop CI**; fix whatever fails (the production build has never completed locally).
 - Download the artifacts; install on a clean Linux VM/laptop (and Windows if available).
 - Gate: installer launches, creates the database, opens Home, generates a course with a Gemini key, plays it, survives restart.
