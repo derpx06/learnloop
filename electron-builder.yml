@@ -1,24 +1,21 @@
+# Paths are relative to build/, the staging folder written by scripts/stage-desktop.mjs
+# (build/app = Electron main + production node_modules, build/server = Next standalone server).
 appId: ai.learnloop.desktop
 productName: LearnLoop
 copyright: Copyright (c) 2026 Team CodeCrafts
 directories:
-  # scripts/stage-desktop.mjs builds build/app (Electron main + production node_modules) and build/server.
-  app: build/app
-  buildResources: electron/resources
-  output: dist
+  app: app
+  buildResources: resources
+  output: ../dist
 # The embedded PostgreSQL binaries and the Next server are plain files executed from disk, so no asar.
 asar: false
 npmRebuild: false
-extraResources:
-  - from: build/server
-    to: server
+# build/server is copied into resources by after-pack.cjs (electron-builder drops node_modules from extraResources).
+afterPack: build/after-pack.cjs
 linux:
   target: [AppImage, deb]
   category: Education
   icon: icon.png
-  desktop:
-    Name: LearnLoop
-    Comment: Adaptive, playful learning on your own computer
 win:
   target: nsis
   icon: icon.ico

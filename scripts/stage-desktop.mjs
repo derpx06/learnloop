@@ -1,7 +1,7 @@
 // Assembles what electron-builder packages, after `pnpm build:lowmem`:
 //   build/server  the Next standalone server (+ static files and public/), shipped as a resource
 //   build/app     the Electron main process with a real (non-symlinked) production node_modules
-// Usage: node scripts/stage-desktop.mjs
+// Usage: node scripts/stage-desktop.mjs, then: electron-builder --projectDir build [--dir]
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -49,4 +49,9 @@ for (const f of ['LICENSE', 'PRIVACY.md']) cpSync(path.join(root, f), path.join(
 execSync(`node scripts/gen-third-party-notices.mjs "${path.join(app, 'THIRD_PARTY_NOTICES.md')}"`, { cwd: root, stdio: 'inherit' });
 // npm (not pnpm): a flat, real node_modules. Install scripts run, which link the PostgreSQL binaries' libraries.
 execSync('npm install --omit=dev --no-audit --no-fund', { cwd: app, stdio: 'inherit' });
+// The builder runs from build/ so it never sees the repository's own (huge) node_modules.
+cpSync(path.join(root, 'electron', 'resources'), path.join(out, 'resources'), { recursive: true });
+cpSync(path.join(root, 'electron-builder.yml'), path.join(out, 'electron-builder.yml'));
+cpSync(path.join(root, 'electron', 'after-pack.cjs'), path.join(out, 'after-pack.cjs'));
+writeFileSync(path.join(out, 'package.json'), JSON.stringify({ name: 'learnloop-build', version: '0.0.0', private: true }));
 console.log(`staged -> ${out}`);

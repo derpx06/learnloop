@@ -90,7 +90,7 @@ export function WelcomeDialog({
               className="ll-pop flex size-20 justify-center overflow-hidden rounded-full"
               style={{ background: 'var(--ll-accent-tint)' }}
             >
-              { }
+              {}
               <img className="neo mt-2 h-auto w-[68px]" src="/mascot/happy/0.png" alt="" />
             </div>
           </div>

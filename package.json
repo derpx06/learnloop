@@ -31,8 +31,8 @@
     "desktop:dev": "LEARNLOOP_DEV=1 electron .",
     "build:lowmem": "node scripts/build-lowmem.mjs",
     "desktop:stage": "node scripts/stage-desktop.mjs",
-    "desktop:pack": "pnpm desktop:stage && electron-builder --dir",
-    "desktop:dist": "pnpm desktop:stage && electron-builder"
+    "desktop:pack": "pnpm desktop:stage && electron-builder --dir --projectDir build",
+    "desktop:dist": "pnpm desktop:stage && electron-builder --projectDir build"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.103",
