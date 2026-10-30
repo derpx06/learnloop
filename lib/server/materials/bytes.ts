@@ -1,3 +1,4 @@
+import { dataDir } from '@/lib/server/data-dir';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
@@ -35,7 +36,7 @@ function safeLocalPath(root: string, key: string): string {
 export class LocalMaterialByteStore implements MaterialByteStore {
   private readonly root: string;
 
-  constructor(root: string = resolve(process.cwd(), 'data')) {
+  constructor(root: string = dataDir()) {
     this.root = resolve(root);
   }
 

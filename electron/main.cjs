@@ -98,6 +98,7 @@ async function boot() {
   APP_URL = `http://127.0.0.1:${PORT}`;
   const dbPort = await getFreePort();
   const dataDir = path.join(app.getPath('userData'), 'data');
+  if (!DEV) fs.mkdirSync(path.join(app.getPath('userData'), 'files'), { recursive: true, mode: 0o700 });
 
   const { startEmbeddedDb, dbExists, changePassword } = await import('./embedded-db.mjs');
   // An install that predates per-install passwords still has the old built-in one: start with it, then rotate.
@@ -119,6 +120,12 @@ async function boot() {
     LEARNLOOP_TOKEN: TOKEN, // see lib/server/local-gate.ts
     // Provider credential files must live here (lib/ai/vertex-oauth.ts). Unset in dev so existing paths keep working.
     ...(DEV ? {} : { LEARNLOOP_CREDENTIALS_DIR: path.join(app.getPath('userData'), 'credentials') }),
+    // Packaged: the install dir is read-only, so every file the server writes goes to the user's data folder.
+    ...(DEV ? {} : { LEARNLOOP_DATA_DIR: path.join(app.getPath('userData'), 'files') }),
+    // An operator model config is optional; providers are normally set in the app's Settings.
+    ...(!DEV && fs.existsSync(path.join(app.getPath('userData'), 'openmaic.yml'))
+      ? { OPENMAIC_CONFIG: path.join(app.getPath('userData'), 'openmaic.yml') }
+      : {}),
     NODE_ENV: DEV ? 'development' : 'production',
     // Electron's own binary runs the server as plain Node.
     ELECTRON_RUN_AS_NODE: '1',

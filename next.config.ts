@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/*': [
       'lib/server/agent-runtime/import-pptx-worker.mjs',
+      // Read from disk at runtime (cwd-relative), so tracing cannot see them.
+      'lib/prompts/**',
+      'lib/pbl/v2/prompts/**',
       'skills/openmaic/**',
       'skills/agent-runtime/**',
       // Loaded through a runtime-only `import('undici')` (see the LLM

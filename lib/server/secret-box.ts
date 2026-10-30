@@ -13,6 +13,7 @@
  * {@link SecretKeyMismatchError} rather than an opaque authentication failure,
  * so a lost or rotated secret shows up as "enter this key again".
  */
+import { dataDir as defaultDataDir } from '@/lib/server/data-dir';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -148,7 +149,7 @@ function writable(dir: string): boolean {
  */
 export function inspectInstanceSecret(
   env: Readonly<Record<string, string | undefined>> = process.env,
-  dataDir: string = path.join(process.cwd(), 'data'),
+  dataDir: string = defaultDataDir(),
 ): InstanceSecretState {
   const configured = env.OPENMAIC_SECRET_KEY?.trim();
   const file = path.join(dataDir, INSTANCE_SECRET_FILE);
@@ -179,7 +180,7 @@ let cached: { source: string; key: InstanceKey } | undefined;
  */
 export function instanceKey(
   env: Readonly<Record<string, string | undefined>> = process.env,
-  dataDir: string = path.join(process.cwd(), 'data'),
+  dataDir: string = defaultDataDir(),
 ): InstanceKey {
   const configured = env.OPENMAIC_SECRET_KEY?.trim();
   const source = configured ? `env:${configured}` : `file:${dataDir}`;

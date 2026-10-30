@@ -1,3 +1,4 @@
+import { dataDir } from '@/lib/server/data-dir';
 import path from 'path';
 import type { NextRequest } from 'next/server';
 
@@ -16,7 +17,7 @@ import type { NextRequest } from 'next/server';
  */
 export const CLASSROOMS_DIR = process.env.OPENMAIC_CLASSROOMS_DIR
   ? path.resolve(process.env.OPENMAIC_CLASSROOMS_DIR)
-  : path.join(process.cwd(), 'data', 'classrooms');
+  : path.join(dataDir(), 'classrooms');
 
 export function buildRequestOrigin(req: NextRequest): string {
   return req.headers.get('x-forwarded-host')
