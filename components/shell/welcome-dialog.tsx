@@ -31,6 +31,11 @@ export function WelcomeDialog({
   const [open, setOpen] = useState(false);
   const [checked, setChecked] = useState(false);
 
+  // The browser's built-in speech recognition does not work inside the desktop app (it needs Google's keys),
+  // so it does not count as ready there.
+  const inDesktop = typeof window !== 'undefined' && Boolean(window.desktop);
+  const asrReady = Boolean(caps.asr) && !(inDesktop && caps.asr?.providerId === 'browser-native');
+
   const rows = [
     {
       id: 'llm',
@@ -49,7 +54,7 @@ export function WelcomeDialog({
     {
       id: 'asr',
       section: 'asr' as SettingsSection,
-      ready: Boolean(caps.asr),
+      ready: asrReady,
       title: t('welcome.asr'),
       hint: t('welcome.asrHint'),
     },
