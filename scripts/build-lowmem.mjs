@@ -1,0 +1,11 @@
+// Production build with a small memory footprint (see next.config.ts LOW_MEM). Works on Windows, macOS and Linux.
+import { spawnSync } from 'node:child_process';
+
+const env = { ...process.env, LEARNLOOP_LOW_MEM: '1', NODE_OPTIONS: '--max-old-space-size=3072' };
+const run = (cmd, args) => {
+  const r = spawnSync(cmd, args, { stdio: 'inherit', env, shell: process.platform === 'win32' });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+};
+run('node', ['scripts/assert-vendor-maic-importer.mjs']);
+run('node', ['scripts/build-standalone-player.mjs']);
+run('npx', ['next', 'build', '--webpack']);
