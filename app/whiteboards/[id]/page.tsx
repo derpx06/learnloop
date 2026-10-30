@@ -43,7 +43,7 @@ export default function OpenWhiteboardPage() {
 
   if (!VALID_ID.test(id)) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center text-sm text-muted-foreground">
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
         {t('study.notFound')}
       </div>
     );
@@ -56,7 +56,7 @@ export default function OpenWhiteboardPage() {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col bg-white dark:bg-slate-950">
+    <div className="flex h-full w-full flex-col bg-background">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 px-3 dark:border-slate-800">
         <Link
           href="/whiteboards"

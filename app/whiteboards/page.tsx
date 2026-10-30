@@ -9,7 +9,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Menu } from 'lucide-react';
 
-import { DashboardSidebar, SIDEBAR_OFFSET_CLASS } from '@/components/dashboard/dashboard-sidebar';
 import { WhiteboardsGrid } from '@/components/dashboard/whiteboards-section';
 import { SettingsDialog } from '@/components/settings';
 import { useI18n } from '@/lib/hooks/use-i18n';
@@ -48,30 +47,11 @@ export default function WhiteboardsPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
-      <button
-        onClick={() => setSidebarOpen(true)}
-        aria-label={t('sidebar.open')}
-        className="fixed left-4 top-4 z-50 flex items-center justify-center rounded-full border border-gray-100/50 bg-white/60 p-2.5 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md lg:hidden dark:border-gray-700/50 dark:bg-gray-800/60 dark:hover:bg-gray-700"
-      >
-        <Menu className="size-4 text-gray-500 dark:text-gray-400" />
-      </button>
-
-      <DashboardSidebar
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        classrooms={classrooms}
-        publicIds={publicIds}
-        visibility="all"
-        activeTab="whiteboards"
-        onVisibilityChange={() => router.push('/')}
-        onOpenCourse={(id) => router.push(`/course/${encodeURIComponent(id)}`)}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
+    <div className="min-h-full w-full bg-background">
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       <main
-        className={cn('mx-auto w-full max-w-6xl px-6 pb-16 pt-16 lg:pt-12', SIDEBAR_OFFSET_CLASS)}
+        className="mx-auto w-full max-w-6xl px-8 pb-16 pt-8"
       >
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           {t('sidebar.whiteboardsTitle')}

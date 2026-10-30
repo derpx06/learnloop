@@ -1,5 +1,8 @@
 'use client';
 
+import { Confetti } from '@/components/play/confetti';
+import { NeoBadge, poseForScore } from '@/components/play/neo-badge';
+import { usePlayStore } from '@/lib/store/play';
 import { memo, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { answerIncludesOption } from '@/lib/quiz/grading';
@@ -761,6 +764,8 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
   const [runtimeGate, setRuntimeGate] = useState<QuizRuntimeGate>({ status: 'loading' });
   const [hydrationVersion, setHydrationVersion] = useState(0);
   const [retrying, setRetrying] = useState(false);
+  // Bumped when a quiz is graded in this session (not when a saved review reopens): drives the confetti.
+  const [celebrateKey, setCelebrateKey] = useState(0);
   const viewLifetimeRef = useRef<QuizViewLifetime | null>(null);
   viewLifetimeRef.current ??= createQuizViewLifetime();
   const viewLifetime = viewLifetimeRef.current;
@@ -902,6 +907,9 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
       if (cancelled) return;
       setResults(ordered);
       setPhase('reviewing');
+      const right = ordered.filter((r) => r.status === 'correct').length;
+      usePlayStore.getState().award(right * 10 + (right === ordered.length ? 20 : 0));
+      if (ordered.length > 0 && right / ordered.length >= 0.8) setCelebrateKey((k) => k + 1);
     })();
 
     return () => {
@@ -1108,11 +1116,18 @@ export function QuizView({ questions, sceneId, stageId }: QuizViewProps) {
             key="reviewing"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            className="flex-1 flex flex-col min-h-0"
+            className="relative flex-1 flex flex-col min-h-0"
           >
+            {celebrateKey > 0 && <Confetti key={celebrateKey} />}
             {/* Header bar */}
             <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 backdrop-blur shrink-0">
               <div className="flex items-center gap-2">
+                {results.length > 0 && (
+                  <NeoBadge
+                    {...poseForScore(results.filter((r) => r.status === 'correct').length / results.length)}
+                    size={40}
+                  />
+                )}
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                 <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
                   {t('quiz.quizReport')}

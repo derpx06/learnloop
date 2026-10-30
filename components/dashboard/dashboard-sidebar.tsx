@@ -32,7 +32,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { AccountMenu } from '@/components/auth/account-menu';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useBrand } from '@/lib/brand/brand-context';
 import { useI18n } from '@/lib/hooks/use-i18n';
@@ -351,11 +350,6 @@ export function DashboardSidebar({
             <Settings className="size-4 text-muted-foreground transition-transform duration-500 group-hover:rotate-90" />
             {t('settings.title')}
           </button>
-          {/* The account control itself is reused, not reimplemented, so the
-              session fetch and log-out path stay in one place. */}
-          <div className="flex items-center rounded-xl bg-muted/50 px-1.5 py-1.5">
-            <AccountMenu />
-          </div>
         </div>
       </aside>
     </>

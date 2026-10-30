@@ -26,6 +26,7 @@
  * also applies its viewer-specific edit access.
  */
 
+import { NeoLoading } from '@/components/play/loading';
 import { Stage } from '@/components/stage';
 import { ThemeProvider } from '@/lib/hooks/use-theme';
 import { useStageStore } from '@/lib/store';
@@ -308,11 +309,8 @@ export function ClassroomSurface({
           }
         >
           {view === 'loading' ? (
-            <div className="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-              <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <p>{t('common.loadingClassroom')}</p>
-              </div>
+            <div className="flex flex-1 items-center justify-center bg-background">
+              <NeoLoading label={t('common.loadingClassroom')} />
             </div>
           ) : view === 'not-found' ? (
             // Checked BEFORE `error`, and it renders no retry: the sources have

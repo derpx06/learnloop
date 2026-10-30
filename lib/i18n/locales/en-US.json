@@ -2592,5 +2592,32 @@
     "whiteboardRename": "Rename whiteboard",
     "whiteboardUntitled": "Untitled whiteboard",
     "whiteboardsLead": "Every whiteboard you have drawn on, saved per course. Open one to carry on where you stopped."
+  },
+  "library": {
+    "title": "Library",
+    "allCourses": "All courses",
+    "folders": "Folders",
+    "storage": "Storage",
+    "onThisDevice": "stored on this device",
+    "goodMorning": "Good morning",
+    "goodAfternoon": "Good afternoon",
+    "goodEvening": "Good evening",
+    "subtitle": "Pick up where you left off, or ask Neo to teach you something new.",
+    "newKicker": "Start a new course",
+    "planCourse": "Plan course",
+    "continue": "Continue learning",
+    "resume": "Resume",
+    "scenes": "scenes",
+    "noCourseYet": "Your first course will show up here."
+  },
+  "play": {
+    "loading": {
+      "t1": "Neo is sharpening the pencils…",
+      "t2": "Warming up the whiteboard…",
+      "t3": "Finding the best examples for you…",
+      "t4": "Stretching before the lesson…",
+      "t5": "Counting the stars on your quiz…",
+      "t6": "Almost there, hang on!"
+    }
   }
 }

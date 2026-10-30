@@ -11,7 +11,6 @@ import { Toaster } from '@/components/ui/sonner';
 import { AgentRegistryInit } from '@/components/agent-registry-init';
 import { ModelSettingsInit } from '@/components/model-settings-init';
 import { StorageHealthNotice } from '@/components/storage-health-notice';
-import { AccessCodeGuard } from '@/components/access-code-guard';
 import { ProSwapWatcher } from '@/components/workbench/ProSwapWatcher';
 
 // The UI font is loaded from @fontsource's stylesheet rather than next/font,
@@ -27,7 +26,8 @@ import { ProSwapWatcher } from '@/components/workbench/ProSwapWatcher';
 //
 // `--font-sans` moves to globals.css since the family no longer comes from
 // next/font's generated class.
-import '@fontsource-variable/inter';
+import '@fontsource-variable/archivo';
+import { AppShell } from '@/components/shell/app-shell';
 
 /**
  * Applies the dark theme before the first paint. `ThemeProvider` resolves the
@@ -63,7 +63,7 @@ export default function RootLayout({
             <ModelSettingsInit />
             <AgentRegistryInit />
             <ProSwapWatcher />
-            <AccessCodeGuard>{children}</AccessCodeGuard>
+            <AppShell>{children}</AppShell>
             <Toaster position="top-center" />
             {/* After the Toaster: this one raises a toast on mount when
                 persistence is already broken, and a toast raised before its

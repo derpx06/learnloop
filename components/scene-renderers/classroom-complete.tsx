@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePlayStore } from '@/lib/store/play';
 import { animate, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import { FileText, HelpCircle, Gamepad2, Puzzle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -324,6 +325,9 @@ interface ClassroomCompletePageProps {
 
 export function ClassroomCompletePage({ scenes, title }: ClassroomCompletePageProps) {
   const { t, locale } = useI18n();
+  useEffect(() => {
+    usePlayStore.getState().award(50);
+  }, []);
   const prefersReducedMotion = useReducedMotion();
 
   const [resolvedSummary, setResolvedSummary] = useState(() => ({

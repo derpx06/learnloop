@@ -68,7 +68,7 @@ export default function WhiteboardPage() {
   }
 
   return (
-    <div ref={rootRef} className="flex h-[100dvh] w-full flex-col bg-white dark:bg-slate-950">
+    <div ref={rootRef} className="flex h-full w-full flex-col bg-background">
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 px-3 dark:border-slate-800">
         <Link
           href={hubHref}

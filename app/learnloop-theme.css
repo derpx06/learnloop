@@ -1,0 +1,270 @@
+/* LearnLoop theme — the ONE file that defines the look. Every colour, space, radius, motion and layout token
+   lives here. Light is the default; .dark / [data-theme="dark"] overrides the same names.
+   The shadcn variables in globals.css are mapped onto these, so existing components pick the theme up. */
+:root,
+[data-theme='light'] {
+  /* surfaces */
+  --ll-bg: #f3f2f0; /* window ground: titlebar, rail, sidebars */
+  --ll-chrome: #f3f2f0;
+  --ll-surface: #ebe9e6; /* inset fills: tracks, wells, chips */
+  --ll-raised: #fdfcfb; /* the content sheet, cards, inputs, dialogs */
+  --ll-hover: rgba(32, 30, 29, 0.06);
+  --ll-press: rgba(32, 30, 29, 0.12);
+  /* ink (all text pairs >= 4.5:1 on --ll-bg) */
+  --ll-ink: #201e1d;
+  --ll-ink-2: #5f5b58;
+  --ll-ink-3: #7d7979; /* icons / disabled only, never body text */
+  --ll-rule: #d3d0cc;
+  --ll-rule-soft: #e6e3df;
+  --ll-select: rgba(32, 30, 29, 0.07);
+  /* accent (mono red) */
+  --ll-accent: #ec3013;
+  --ll-accent-fill: #dd2b0f;
+  --ll-accent-hover: #ae1800;
+  --ll-accent-ink: #ae1800;
+  --ll-accent-tint: #ffe0d9;
+  --ll-on-accent: #ffffff;
+  /* feedback (functional only) */
+  --ll-ok: #2f7a3f;
+  --ll-ok-tint: #dcefe0;
+  --ll-ok-ink: #1f5a2c;
+  --ll-warn: #b07a00;
+  --ll-warn-tint: #f7ebcc;
+  --ll-warn-ink: #6e4c00;
+  --ll-err: #ae1800;
+  --ll-err-tint: #ffe0d9;
+  --ll-focus: #ec3013;
+  --ll-scrim: rgba(32, 30, 29, 0.5);
+  --ll-stripe: rgba(32, 30, 29, 0.07);
+
+  /* type — one bundled family + system Devanagari */
+  --ll-font: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ll-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, monospace;
+  --ll-t-cap: 11px;
+  --ll-t-sm: 13px;
+  --ll-t-base: 14px;
+  --ll-t-lg: 16px;
+  --ll-t-h4: 20px;
+  --ll-t-h3: 25px;
+  --ll-t-h2: 32px;
+  --ll-t-h1: 42px;
+
+  /* space — 4px base */
+  --ll-s1: 4px;
+  --ll-s2: 8px;
+  --ll-s3: 12px;
+  --ll-s4: 16px;
+  --ll-s5: 24px;
+  --ll-s6: 32px;
+  --ll-s7: 48px;
+  /* radius */
+  --ll-r-xs: 6px;
+  --ll-r-sm: 8px;
+  --ll-r: 12px;
+  --ll-r-lg: 16px;
+  --ll-r-xl: 22px;
+  --ll-r-pill: 999px;
+  --ll-r-dot: 50%;
+  /* elevation — two cheap, small shadows only */
+  --ll-shadow-sm: 0 1px 2px rgba(45, 35, 30, 0.06);
+  --ll-shadow: 0 6px 18px rgba(45, 35, 30, 0.14);
+
+  /* motion */
+  --ll-d1: 80ms;
+  --ll-d2: 140ms;
+  --ll-d3: 220ms;
+  --ll-d4: 320ms;
+  --ll-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ll-ease-in: cubic-bezier(0.5, 0, 0.8, 0.4);
+
+  /* layout */
+  --ll-titlebar: 38px;
+  --ll-rail: 68px;
+  --ll-sidebar: 248px;
+  --ll-panel: 320px;
+  --ll-statusbar: 26px;
+}
+
+.dark,
+[data-theme='dark'] {
+  --ll-bg: #141312;
+  --ll-chrome: #141312;
+  --ll-surface: #2a2826;
+  --ll-raised: #1e1d1b;
+  --ll-hover: rgba(243, 242, 242, 0.06);
+  --ll-press: rgba(243, 242, 242, 0.12);
+  --ll-ink: #f3f2f2;
+  --ll-ink-2: #b8b4b4;
+  --ll-ink-3: #8a8686;
+  --ll-rule: #43403d;
+  --ll-rule-soft: #2e2c2a;
+  --ll-select: rgba(243, 242, 242, 0.08);
+  --ll-accent: #ff563c;
+  --ll-accent-fill: #ff563c;
+  --ll-accent-hover: #ff9783;
+  --ll-accent-ink: #ff9783;
+  --ll-accent-tint: #4d170e;
+  --ll-on-accent: #1a1817;
+  --ll-ok: #5cb870;
+  --ll-ok-tint: #18331f;
+  --ll-ok-ink: #8fd69f;
+  --ll-warn: #e0a83a;
+  --ll-warn-tint: #3a2c0c;
+  --ll-warn-ink: #f0c873;
+  --ll-err: #ff9783;
+  --ll-err-tint: #4d170e;
+  --ll-focus: #ff9783;
+  --ll-scrim: rgba(0, 0, 0, 0.6);
+  --ll-stripe: rgba(243, 242, 242, 0.06);
+  --ll-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ll-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+[lang='hi'] {
+  --ll-font: 'Nirmala UI', 'Kohinoor Devanagari', 'Noto Sans Devanagari', 'Archivo Variable', system-ui,
+    sans-serif;
+}
+
+.neo {
+  image-rendering: pixelated;
+}
+:focus-visible {
+  outline: 2px solid var(--ll-focus);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--ll-accent-tint);
+}
+
+@keyframes ll-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ll-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes ll-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Playful motion: transform and opacity only, short, off for reduced motion. */
+@keyframes ll-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes ll-confetti {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+@keyframes ll-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes ll-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ll-pop {
+  animation: ll-pop var(--ll-d4) var(--ll-ease) both;
+}
+.ll-bob {
+  animation: ll-bob 2.4s ease-in-out infinite;
+}
+.ll-slide-in {
+  animation: ll-slide-in var(--ll-d3) var(--ll-ease) both;
+}
+.ll-confetti-piece {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: ll-confetti 1100ms var(--ll-ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ll-pop,
+  .ll-bob,
+  .ll-slide-in {
+    animation: none;
+  }
+  .ll-confetti {
+    display: none;
+  }
+}
+
+/* Loading: bouncing dots, and every small spinner ticks instead of spinning smoothly. */
+@keyframes ll-dot {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0.5;
+  }
+  40% {
+    transform: translateY(-6px) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes ll-tick {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ll-dot {
+  background: var(--ll-accent);
+  animation: ll-dot 1s ease-in-out infinite;
+}
+.animate-spin {
+  animation: ll-tick 800ms steps(8, end) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ll-dot {
+    animation: none;
+    opacity: 0.8;
+  }
+}

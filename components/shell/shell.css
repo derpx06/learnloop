@@ -1,0 +1,60 @@
+/* Window shell: titlebar / rail / content sheet / status bar. Tokens come from app/learnloop-theme.css. */
+.ll-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--ll-chrome);
+  color: var(--ll-ink);
+  font-family: var(--ll-font);
+}
+.ll-drag {
+  -webkit-app-region: drag;
+}
+.ll-nodrag {
+  -webkit-app-region: no-drag;
+}
+.ll-sheet {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ll-raised);
+  border-radius: var(--ll-r-lg) 0 0 0;
+  border: 1px solid var(--ll-rule-soft);
+  border-right: 0;
+  border-bottom: 0;
+}
+/* Pages written for a full viewport now live inside the sheet. */
+.ll-sheet .h-screen {
+  height: 100%;
+}
+.ll-sheet .min-h-screen {
+  min-height: 100%;
+}
+.ll-rail-item {
+  transition: background var(--ll-d2) var(--ll-ease);
+}
+.ll-rail-item:hover .ll-rail-pill {
+  background: var(--ll-select);
+}
+.ll-win-btn {
+  width: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ll-ink-2);
+}
+.ll-win-btn:hover {
+  background: var(--ll-hover);
+}
+.ll-win-btn.close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+/* The window itself never scrolls: the content sheet does. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}

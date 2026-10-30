@@ -4,7 +4,9 @@ import { useState, useEffect, useMemo, useRef, useDeferredValue } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  ArrowRight,
   ArrowUp,
+  Play,
   Check,
   ChevronDown,
   ChevronRight,
@@ -29,8 +31,6 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import {
-  DashboardSidebar,
-  SIDEBAR_OFFSET_CLASS,
   type CourseVisibility,
 } from '@/components/dashboard/dashboard-sidebar';
 import { createLogger } from '@/lib/logger';
@@ -71,6 +71,8 @@ import {
 import type { RunSnapshot } from '@/lib/generation-run-client/types';
 import { CourseRunStatusLabel } from '@/components/generation/course-run-status-label';
 import { useModelCapabilities } from '@/lib/model-settings/use-model-settings';
+import { XpChip } from '@/components/play/xp-chip';
+import { LibrarySidebar } from '@/components/library/library-sidebar';
 import { useUserProfileStore, AVATAR_OPTIONS } from '@/lib/store/user-profile';
 import {
   StageListItem,
@@ -147,6 +149,7 @@ const initialFormState: FormState = {
 function HomePage() {
   const { t } = useI18n();
   const brand = useBrand();
+  const nickname = useUserProfileStore((s) => s.nickname);
   const router = useRouter();
   // Do not replay the classic hero's entrance after the route handoff already
   // carried the lockup and composer into place. The entrance is CSS, not a
@@ -664,13 +667,13 @@ function HomePage() {
     }
   };
 
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? t('library.goodMorning') : hour < 18 ? t('library.goodAfternoon') : t('library.goodEvening');
+  const lastCourse = classrooms[0];
+
   return (
-    <div
-      className={cn(
-        'relative min-h-[100dvh] w-full bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex flex-col items-center p-4 pt-16 md:p-8 md:pt-16 overflow-x-hidden',
-        SIDEBAR_OFFSET_CLASS,
-      )}
-    >
+    <div className="flex h-full min-h-0">
       <input
         ref={fileInputRef}
         type="file"
@@ -687,35 +690,21 @@ function HomePage() {
           className="hidden"
         />
       )}
-      {/* ═══ Menu button — opens the sidebar drawer on small screens. On
-          desktop the sidebar is docked permanently, so the button is hidden. ═══ */}
-      <button
-        onClick={() => setSidebarOpen(true)}
-        aria-label={t('sidebar.open')}
-        aria-expanded={sidebarOpen}
-        className="fixed top-4 left-4 z-50 flex lg:hidden items-center justify-center rounded-full border border-gray-100/50 bg-white/60 p-2.5 shadow-sm backdrop-blur-md transition-all hover:bg-white hover:shadow-md dark:border-gray-700/50 dark:bg-gray-800/60 dark:hover:bg-gray-700"
-      >
-        <Menu className="size-4 text-gray-500 dark:text-gray-400" />
-      </button>
 
-      <DashboardSidebar
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        classrooms={classrooms}
-        publicIds={myPublicIds}
-        visibility={visibility}
-        onVisibilityChange={(v) => {
-          setVisibility(v);
-          setCurrentFolderId(undefined);
+      <LibrarySidebar
+        total={classrooms.length}
+        folders={folders}
+        courseCountByFolder={courseCountByFolder}
+        currentFolderId={currentFolderId}
+        onSelectFolder={(id) => {
+          setCurrentFolderId(id);
+          setSearchQuery('');
           if (!recentOpen) persistRecentOpen(true);
         }}
-        onOpenCourse={(id) => {
-          // Same destination the course grid uses, so a course opened from the
-          // drawer lands exactly where clicking its card would.
-          const run = runByStageId.get(id);
-          router.push(run ? courseRunHref(run) : `/course/${id}`);
+        onNewFolder={() => {
+          if (!recentOpen) persistRecentOpen(true);
+          setNewFolderOpen(true);
         }}
-        onOpenSettings={() => setSettingsOpen(true)}
       />
       <SettingsDialog
         open={settingsOpen}
@@ -726,94 +715,57 @@ function HomePage() {
         initialSection={settingsSection}
       />
 
-      {/* ═══ Background Decor ═══ */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div
-          className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse"
-          style={{ animationDuration: '4s' }}
-        />
-        <div
-          className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl animate-pulse"
-          style={{ animationDuration: '6s' }}
-        />
-      </div>
-
-      {/* ═══ Hero section: title + input (centered, wider) ═══ */}
-      <div
-        className={cn(
-          'relative z-20 w-full max-w-[800px] flex flex-col items-center mt-[10vh]',
-          heroEnter('fade-in slide-in-from-bottom-5 duration-600'),
-        )}
-      >
-        {/* ── Course search — filters the library below. ── */}
-        <div
-          className={cn(
-            'mb-8 flex w-full max-w-[560px] items-center gap-2',
-            heroEnter('fade-in zoom-in-97 duration-300 delay-100'),
-          )}
-        >
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/60" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                if (e.target.value && !recentOpen) persistRecentOpen(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setSearchQuery('');
-              }}
-              placeholder={t('classroom.searchPlaceholder')}
-              aria-label={t('classroom.searchAriaLabel')}
-              className="h-11 w-full rounded-full border border-border/60 bg-white/80 pl-11 pr-10 text-[14px] text-foreground shadow-sm shadow-black/[0.03] backdrop-blur-xl outline-none transition-all placeholder:text-muted-foreground/50 hover:border-border focus:border-violet-300 focus:shadow-md focus:shadow-violet-500/[0.06] focus:ring-4 focus:ring-violet-500/10 dark:bg-slate-900/80 dark:focus:border-violet-500/50 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label={t('classroom.clearSearch')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-          {workbenchEntryEnabled ? (
-            <div data-pro-morph="badge">
-              <ProBadge active={false} onToggle={enterWorkbench} />
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-8 pb-10 pt-7">
+          <div className="flex items-end justify-between gap-6">
+            <div className="min-w-0 flex-1">
+              <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-tight">
+                {greeting}
+                {nickname ? `, ${nickname}` : ''}
+              </h1>
+              <p className="mt-1.5 text-[15px]" style={{ color: 'var(--ll-ink-2)' }}>
+                {t('library.subtitle')}
+              </p>
             </div>
-          ) : null}
-        </div>
-
-        {/* ── Unified input area ── */}
-        <div className={cn('w-full', heroEnter('fade-in zoom-in-97 duration-300 delay-350'))}>
-          <div
-            data-pro-morph="composer"
-            className="w-full rounded-2xl border border-border/60 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl shadow-xl shadow-black/[0.03] dark:shadow-black/20 transition-shadow focus-within:shadow-2xl focus-within:shadow-violet-500/[0.06]"
-          >
-            {/* ── Greeting + Profile + Agents ── */}
-            <div className="relative z-20 flex items-start justify-between">
-              <GreetingBar />
-              <div className="pr-3 pt-3.5 shrink-0">
-                <AgentBar />
+            <XpChip />
+            {workbenchEntryEnabled ? (
+              <div data-pro-morph="badge">
+                <ProBadge active={false} onToggle={enterWorkbench} />
               </div>
-            </div>
+            ) : null}
+          </div>
 
-            {/* Textarea */}
-            <textarea
-              ref={textareaRef}
-              placeholder={t('upload.requirementPlaceholder')}
-              className="w-full resize-none border-0 bg-transparent px-4 pt-1 pb-2 text-[13px] leading-relaxed placeholder:text-muted-foreground/40 focus:outline-none min-h-[140px] max-h-[300px]"
-              value={form.requirement}
-              onChange={(e) => updateForm('requirement', e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={4}
-            />
-
-            {/* Toolbar row */}
-            <div className="px-3 pb-3 flex items-end gap-2">
-              <div className="flex-1 min-w-0">
+          {/* ═══ New course + continue ═══ */}
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
+            <div
+              data-pro-morph="composer"
+              className="relative flex flex-col"
+              style={{
+                background: 'var(--ll-raised)',
+                border: '1.5px solid var(--ll-accent)',
+                borderRadius: 'var(--ll-r-xl)',
+                boxShadow: '0 0 0 4px var(--ll-accent-tint)',
+              }}
+            >
+              <div
+                className="flex items-center gap-2 px-5 pt-4 pr-28 text-[13px] font-bold"
+                style={{ color: 'var(--ll-accent-ink)' }}
+              >
+                <Sparkles className="size-3.5" />
+                {t('library.newKicker')}
+              </div>
+              <textarea
+                ref={textareaRef}
+                placeholder={t('upload.requirementPlaceholder')}
+                className="scrollbar-hide min-h-[96px] w-full flex-1 resize-none border-0 bg-transparent px-5 pb-3 pr-28 pt-1.5 text-[17px] font-medium leading-[1.4] placeholder:opacity-60 focus:outline-none"
+                style={{ color: 'var(--ll-ink)' }}
+                value={form.requirement}
+                onChange={(e) => updateForm('requirement', e.target.value)}
+                onKeyDown={handleKeyDown}
+                rows={3}
+              />
+              <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3">
+                <AgentBar />
                 <GenerationToolbar
                   courseMaterials={courseMaterials.materials}
                   onCourseMaterialsAdd={(files) => void addCourseMaterials(files)}
@@ -828,119 +780,157 @@ function HomePage() {
                     setSettingsOpen(true);
                   }}
                 />
+                <div className="flex-1" />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <InteractiveModeButton
+                      pressed={form.interactiveMode}
+                      label={t('toolbar.interactiveModeLabel')}
+                      onPressedChange={(pressed) => updateForm('interactiveMode', pressed)}
+                    />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs">
+                    {t('toolbar.interactiveModeHint')}
+                  </TooltipContent>
+                </Tooltip>
+                <SpeechButton
+                  size="md"
+                  onTranscription={(text) => {
+                    setForm((prev) => {
+                      const next = prev.requirement + (prev.requirement ? ' ' : '') + text;
+                      return { ...prev, requirement: next };
+                    });
+                  }}
+                />
+                <button
+                  onClick={handleGenerate}
+                  disabled={!canGenerate || preparingGenerate}
+                  className="ml-auto flex h-[38px] shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border-0 pl-4 pr-3.5 text-sm font-bold transition-colors disabled:cursor-not-allowed"
+                  style={
+                    canGenerate && !preparingGenerate
+                      ? { background: 'var(--ll-accent-fill)', color: 'var(--ll-on-accent)' }
+                      : { background: 'var(--ll-surface)', color: 'var(--ll-ink-3)' }
+                  }
+                >
+                  {preparingGenerate ? t('stage.generating') : t('library.planCourse')}
+                  {preparingGenerate ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <ArrowRight className="size-4" />
+                  )}
+                </button>
               </div>
-
-              {/* Interactive mode toggle */}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <InteractiveModeButton
-                    pressed={form.interactiveMode}
-                    label={t('toolbar.interactiveModeLabel')}
-                    onPressedChange={(pressed) => updateForm('interactiveMode', pressed)}
-                  />
-                </TooltipTrigger>
-                <TooltipContent side="top" className="text-xs">
-                  {t('toolbar.interactiveModeHint')}
-                </TooltipContent>
-              </Tooltip>
-
-              {/* Voice input */}
-              <SpeechButton
-                size="md"
-                onTranscription={(text) => {
-                  setForm((prev) => {
-                    const next = prev.requirement + (prev.requirement ? ' ' : '') + text;
-                    return { ...prev, requirement: next };
-                  });
-                }}
-              />
-
-              {/* Send button */}
-              <button
-                onClick={handleGenerate}
-                disabled={!canGenerate || preparingGenerate}
-                className={cn(
-                  'shrink-0 h-8 rounded-lg flex items-center justify-center gap-1.5 transition-all px-3',
-                  canGenerate && !preparingGenerate
-                    ? 'bg-primary text-primary-foreground hover:opacity-90 shadow-sm cursor-pointer'
-                    : 'bg-muted text-muted-foreground/40 cursor-not-allowed',
-                )}
+              <div
+                className="pointer-events-none absolute right-[18px] top-3.5 flex size-[84px] justify-center overflow-hidden rounded-full"
+                style={{ background: 'var(--ll-surface)' }}
               >
-                <span className="text-xs font-medium">
-                  {preparingGenerate ? t('stage.generating') : t('toolbar.enterClassroom')}
-                </span>
-                {preparingGenerate ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <ArrowUp className="size-3.5" />
-                )}
-              </button>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="neo mt-2 h-24 w-auto" src="/mascot/explain/0.png" alt="" />
+              </div>
+              {showVocationalTestUi && (
+                <div className="px-5 pb-3">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={form.vocationalTestMode}
+                    onClick={() => updateForm('vocationalTestMode', !form.vocationalTestMode)}
+                    className="inline-flex h-7 items-center gap-2 rounded-full border px-2.5 text-[11px] font-medium"
+                    style={{ borderColor: 'var(--ll-rule)' }}
+                  >
+                    <Sparkles className="size-3.5" />
+                    职教任务
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div
+              className="flex flex-col p-[18px] pb-4"
+              style={{ background: 'var(--ll-surface)', borderRadius: 'var(--ll-r-xl)' }}
+            >
+              <div className="text-[13px] font-semibold" style={{ color: 'var(--ll-ink-2)' }}>
+                {t('library.continue')}
+              </div>
+              {lastCourse ? (
+                <>
+                  <div className="pt-1 text-xl font-bold leading-tight">{lastCourse.name}</div>
+                  <div className="pt-1 text-[13px]" style={{ color: 'var(--ll-ink-2)' }}>
+                    {lastCourse.sceneCount} {t('library.scenes')} · {formatDate(lastCourse.updatedAt)}
+                  </div>
+                  <div className="flex-1" />
+                  <button
+                    onClick={() => {
+                      const run = runByStageId.get(lastCourse.id);
+                      router.push(run ? courseRunHref(run) : `/course/${lastCourse.id}`);
+                    }}
+                    className="mt-4 flex h-[38px] items-center gap-2 whitespace-nowrap rounded-full border-0 px-4 text-sm font-bold hover:opacity-90"
+                    style={{ background: 'var(--ll-ink)', color: 'var(--ll-bg)' }}
+                  >
+                    <Play className="size-3.5" />
+                    {t('library.resume')}
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-1 flex-col items-start justify-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img className="neo h-16 w-auto" src="/mascot/idle/0.png" alt="" />
+                  <p className="text-[13px]" style={{ color: 'var(--ll-ink-2)' }}>
+                    {t('library.noCourseYet')}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
-        </div>
 
-        {showVocationalTestUi && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="mt-2 flex w-full justify-start px-1"
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={form.vocationalTestMode}
-                  onClick={() => updateForm('vocationalTestMode', !form.vocationalTestMode)}
-                  className={cn(
-                    'inline-flex h-7 items-center gap-2 rounded-full border px-2.5 text-[11px] font-medium transition-colors',
-                    form.vocationalTestMode
-                      ? 'border-cyan-400/70 bg-cyan-50 text-cyan-700 shadow-[0_0_10px_rgba(6,182,212,0.16)] dark:bg-cyan-950/40 dark:text-cyan-300'
-                      : 'border-border/70 bg-background/70 text-muted-foreground hover:border-cyan-300/60 hover:text-cyan-700 dark:hover:text-cyan-300',
-                  )}
-                >
-                  <span className="rounded-full bg-cyan-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-normal text-cyan-700 dark:bg-cyan-900/45 dark:text-cyan-300">
-                    测试功能
-                  </span>
-                  <Sparkles className="size-3.5" />
-                  <span>职教任务</span>
-                  <span
-                    className={cn(
-                      'relative h-3.5 w-6 rounded-full transition-colors',
-                      form.vocationalTestMode ? 'bg-cyan-500' : 'bg-muted-foreground/25',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'absolute left-0.5 top-0.5 size-2.5 rounded-full bg-white transition-transform',
-                        form.vocationalTestMode ? 'translate-x-2.5' : 'translate-x-0',
-                      )}
-                    />
-                  </span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">
-                从当前输入框提交职教实操训练测试
-              </TooltipContent>
-            </Tooltip>
-          </motion.div>
-        )}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="rounded-lg border p-3"
+                style={{ background: 'var(--ll-err-tint)', borderColor: 'var(--ll-err)' }}
+              >
+                <p className="text-sm" style={{ color: 'var(--ll-err)' }}>
+                  {error}
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-        {/* ── Error ── */}
-        <AnimatePresence>
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mt-3 w-full p-3 bg-destructive/10 border border-destructive/20 rounded-lg"
-            >
-              <p className="text-sm text-destructive">{error}</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+          {/* ── Course search ── */}
+          <div className="relative max-w-[420px]">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2"
+              style={{ color: 'var(--ll-ink-3)' }}
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (e.target.value && !recentOpen) persistRecentOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearchQuery('');
+              }}
+              placeholder={t('classroom.searchPlaceholder')}
+              aria-label={t('classroom.searchAriaLabel')}
+              className="h-9 w-full rounded-full border pl-10 pr-9 text-[14px] outline-none [&::-webkit-search-cancel-button]:hidden"
+              style={{ background: 'var(--ll-raised)', borderColor: 'var(--ll-rule)' }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={t('classroom.clearSearch')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5"
+                style={{ color: 'var(--ll-ink-2)' }}
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
 
       {/* ═══ Recent classrooms — collapsible ═══ */}
       {/* The library action bar is always present: it carries the New-folder /
@@ -949,7 +939,7 @@ function HomePage() {
           action surface across root, folder, and empty. Until the library and
           folder reads resolve, the section shows a skeleton of its own layout
           (server-rendered, so it is on screen before the page's scripts run). */}
-      <div className="relative z-10 mt-10 w-full max-w-6xl flex flex-col items-center">
+      <div className="flex w-full flex-col items-center">
         {/* Trigger — divider-line with centered text. Fixed height keeps the
               bar geometrically stable when the New-folder action or the folder
               path appears/disappears (entering vs leaving a folder). */}
@@ -1242,23 +1232,16 @@ function HomePage() {
         </AnimatePresence>
       </div>
 
-      <PublicCoursesSection formatDate={formatDate} />
-
-      {/* Folder dialogs — mounted at the top level so they are reachable even
-          while the Recent section is collapsed or the course list is empty. */}
-      <NewFolderDialog
-        open={newFolderOpen}
-        onOpenChange={(open) => {
-          setNewFolderOpen(open);
-          if (!open) setCreateAndMoveTarget(null);
-        }}
-        folders={folders}
-        onCreate={handleCreateFolder}
-      />
-
-      {/* Footer — flows with content, at the very end */}
-      <div className="mt-auto pt-12 pb-4 text-center text-xs text-muted-foreground/40">
-        {brand.productName}
+          <NewFolderDialog
+            open={newFolderOpen}
+            onOpenChange={(open) => {
+              setNewFolderOpen(open);
+              if (!open) setCreateAndMoveTarget(null);
+            }}
+            folders={folders}
+            onCreate={handleCreateFolder}
+          />
+        </div>
       </div>
     </div>
   );
