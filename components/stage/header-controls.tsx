@@ -6,7 +6,6 @@ import {
   Download,
   FileCode,
   FileDown,
-  Film,
   Loader2,
   Monitor,
   Moon,
@@ -24,10 +23,6 @@ import { useExportPPTX } from '@/lib/export/use-export-pptx';
 import { useExportClassroom } from '@/lib/export/use-export-classroom';
 import { classroomHasPlaybackMedia, useExportHtml } from '@/lib/export/use-export-html';
 import { isScriptExportReady, useExportScript } from '@/lib/export/use-export-script';
-import { isVideoExportEnabled } from '@/lib/config/feature-flags';
-import { useVideoRenderStore } from '@/lib/store/video-render';
-import { CircularProgress } from '@/components/ui/circular-progress';
-import { VideoExportDialog } from './video-export-dialog';
 import { LanguageSwitcher } from '../language-switcher';
 import { SettingsDialog } from '../settings';
 import {
@@ -122,7 +117,6 @@ export function HeaderControls({
   const { t } = useI18n();
   const { theme, setTheme } = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [videoDialogOpen, setVideoDialogOpen] = useState(false);
 
   // Export plumbing — uses the stage / media task stores to check
   // readiness, then hands off to the export hooks. Available in both
@@ -137,13 +131,6 @@ export function HeaderControls({
   const { exporting: isExportingZip, exportClassroomZip } = useExportClassroom();
   const { exporting: isExportingHtml, exportStandaloneHtml } = useExportHtml();
   const { exporting: isExportingScript, exportScriptDocx, exportScriptMd } = useExportScript();
-  const videoExportEnabled = isVideoExportEnabled();
-  // Video render lives in a global store so its progress ring stays on the
-  // export button even after the menu closes / scenes switch mid-render.
-  const videoRendering = useVideoRenderStore(
-    (s) => s.status === 'compiling' || s.status === 'rendering',
-  );
-  const videoRenderPercent = useVideoRenderStore((s) => s.percent);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   // Keep the original full-generation gate for the export menu. Script files
@@ -324,10 +311,6 @@ export function HeaderControls({
           >
             {anyExporting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
-            ) : videoRendering ? (
-              // Persistent ring: video render runs in the background; keep it
-              // visible on the button whether or not the menu is open.
-              <CircularProgress value={videoRenderPercent} size={20} className="text-primary" />
             ) : (
               <Download className="w-4 h-4" />
             )}
@@ -475,24 +458,10 @@ export function HeaderControls({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          {videoExportEnabled && (
-            <ExportMenuItem
-              disabled={!canExport}
-              onSelect={() => setVideoDialogOpen(true)}
-              className="border-t border-gray-200 dark:border-gray-700"
-              title={canExport ? undefined : t('export.mediaPending')}
-              icon={<Film className="w-4 h-4 text-gray-400 shrink-0" />}
-              label={t('export.video')}
-              description={t('export.videoDesc')}
-            />
-          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      {videoExportEnabled && (
-        <VideoExportDialog open={videoDialogOpen} onOpenChange={setVideoDialogOpen} />
-      )}
     </div>
   );
 }
