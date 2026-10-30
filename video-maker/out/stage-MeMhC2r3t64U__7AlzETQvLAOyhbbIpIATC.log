@@ -1,0 +1,12 @@
+objective: The viewer will be able to explain what 'Overlapping Subproblems' are, why they cause inefficiency, and identify them in a recursive Fibonacci call tree.
+hook: What exactly are 'Overlapping Subproblems' and why do they make our programs incredibly slow?
+review: lint issues=3 scores={'hook': 3, 'clarity': 5, 'visual_fit': 2, 'narration_visual_match': 2, 'pacing': 5, 'accuracy': 5, 'flow_and_recap': 5}
+revision: lint issues 3 -> 1, kept
+draft length: 57.9s (target 50s)
+speaking rate 1.16 -> 48.2s
+0 definition curious Overlapping Subproblems 7.6 s words✓
+1 flow happy Why Inefficient? 9.7 s words✓
+2 diagram excited Fibonacci Call Tree 8.0 s words✓
+3 compare curious Spotting Overlaps 9.3 s words✓
+4 recap happy Recap: Overlapping DP 12.2 s words✓
+video seconds: 48.2

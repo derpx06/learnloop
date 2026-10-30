@@ -1,6 +1,0 @@
-node_modules/
-.tsbuild/
-
-# Built bundles are committed on purpose: "Load unpacked" has to work straight
-# from a clone, with no build step. Run `npm run build:extension` and commit
-# the result alongside any change to extension/src.

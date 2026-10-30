@@ -1,0 +1,11 @@
+objective: The viewer can explain what Dynamic Programming is, its core principles of breaking down problems and reusing solutions, and why it's used for optimization.
+hook: Ever wonder how computers solve really complex puzzles super fast?
+review: lint issues=0 scores={'hook': 4, 'clarity': 5, 'visual_fit': 5, 'narration_visual_match': 5, 'pacing': 5, 'accuracy': 4, 'flow_and_recap': 5}
+revision: lint issues 0 -> 0, kept
+draft length: 46.4s (target 46s)
+0 definition curious What is Dynamic Programming? 8.9 s words✓
+1 flow calm Overlapping Subproblems 8.3 s words✓
+2 compare excited Efficiency Boost 10.8 s words✓
+3 diagram happy Real-World Applications 9.3 s words✓
+4 recap excited Key Takeaways 7.7 s words✓
+video seconds: 46.4

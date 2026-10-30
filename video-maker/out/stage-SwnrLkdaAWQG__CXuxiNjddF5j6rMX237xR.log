@@ -1,0 +1,15 @@
+  [plan] 33.3s
+objective: The viewer can explain what a binary tree is, why it's important, and give examples of its use.
+hook: How do giant companies keep track of everyone on their team, or how does your computer know where every file is stored, instantly?
+  [write] 42.0s
+  [critique] 23.3s
+review: lint issues=4 scores={'hook': 5, 'clarity': 5, 'visual_fit': 5, 'narration_visual_match': 5, 'pacing': 5, 'accuracy': 5, 'flow_and_recap': 5, 'spoken_quality': 5, 'engagement': 5}
+  [revise] 61.9s
+revision failed, keeping the first draft
+draft length: 61.9s (target 33s)
+speaking rate 1.15 -> 54.3s
+0 analogy curious Instant File Search 9.0 s words✓
+1 diagram calm What's a Binary Tree? 14.5 s words✓
+2 quiz curious Test Your Knowledge 16.8 s words✓
+3 recap excited Binary Tree Recap 12.8 s words✓
+video seconds: 54.3

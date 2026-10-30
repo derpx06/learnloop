@@ -1,0 +1,14 @@
+  [plan] 24.6s
+objective: The viewer will be able to explain what a variable is in programming, why it's used, and its key characteristic.
+hook: Ever wonder how a computer remembers your name or your high score in a game?
+  [write] 23.1s
+  [critique] 13.3s
+review: lint issues=0 scores={'hook': 4, 'clarity': 4, 'visual_fit': 5, 'narration_visual_match': 4, 'pacing': 5, 'accuracy': 5, 'flow_and_recap': 5, 'spoken_quality': 4, 'engagement': 4}
+  [revise] 6.5s
+revision: lint issues 0 -> 0, kept
+draft length: 30.5s (target 32s)
+0 analogy curious Variables: Computer's Memory Boxes 6.7 s words✓
+1 definition excited What's a Variable? 7.1 s words✓
+2 flow calm Data Can Change 8.8 s words✓
+3 recap happy Recap: Your Tool 6.7 s words✓
+video seconds: 30.5

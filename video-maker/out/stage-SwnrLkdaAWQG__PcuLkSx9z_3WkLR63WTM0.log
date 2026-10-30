@@ -1,0 +1,14 @@
+  [plan] 20.4s
+objective: The viewer can explain the fundamental concepts of binary trees and Binary Search Trees, and identify advanced tree structures for further learning.
+hook: Have you ever wondered how computers keep information so incredibly organized, even when new data pours in constantly?
+  [write] 29.6s
+  [critique] 27.9s
+review: lint issues=0 scores={'hook': 4, 'clarity': 5, 'visual_fit': 5, 'narration_visual_match': 4, 'pacing': 5, 'accuracy': 3, 'flow_and_recap': 4, 'spoken_quality': 4, 'engagement': 5}
+  [revise] 7.5s
+revision: lint issues 0 -> 1, discarded
+draft length: 41.5s (target 41s)
+0 diagram curious Binary Tree Recap 10.2 s words✓
+1 flow excited Binary Search Trees 10.8 s words✓
+2 cards curious Advanced Trees 11.4 s words✓
+3 recap happy Master Tree Basics 7.9 s words✓
+video seconds: 41.5

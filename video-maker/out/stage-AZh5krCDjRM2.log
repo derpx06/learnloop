@@ -1,0 +1,14 @@
+objective: After watching, the viewer can explain what a variable is, identify different data types it can store, and describe how its value can change in code.
+hook: Ever wonder how computers remember information?
+review: lint issues=0 scores={'hook': 4, 'clarity': 4, 'visual_fit': 5, 'narration_visual_match': 5, 'pacing': 5, 'accuracy': 5, 'flow_and_recap': 5}
+revision: lint issues 0 -> 0, kept
+draft length: 55.0s (target 60s)
+speaking rate 0.92 -> 61.9s
+0 definition curious What are Variables? 11.2 s words✓
+1 table calm Variable Data Types 9.7 s words✓
+2 diagram curious Memory Location 8.2 s words✓
+3 code excited Declaring a Variable 7.9 s words✓
+4 flow excited Updating a Variable 7.9 s words✓
+5 bullets calm Why Variables Matter 7.6 s words✓
+6 recap happy Recap Variables 7.7 s words✓
+video seconds: 61.9

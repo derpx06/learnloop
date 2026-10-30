@@ -1,0 +1,11 @@
+objective: After watching this video, you'll be able to explain how the GPS network uses satellites and precise timing to pinpoint locations, and why accurate atomic clocks are essential for this 'race against time'.
+hook: Did you know that even a tiny error in a GPS satellite's clock can throw off your location by hundreds of meters?
+review: lint issues=1 scores={'hook': 5, 'clarity': 4, 'visual_fit': 5, 'narration_visual_match': 5, 'pacing': 5, 'accuracy': 4, 'flow_and_recap': 4}
+revision: lint issues 1 -> 2, discarded
+draft length: 35.1s (target 41s)
+speaking rate 0.86 -> 42.9s
+0 bignumber happy Timing Is Critical 10.2 s words✓
+1 diagram curious Global GPS Network 11.7 s words✓
+2 flow excited Precise Timing Signals 11.2 s words✓
+3 recap happy How GPS Works 8.6 s words✓
+video seconds: 42.9

@@ -1,0 +1,12 @@
+objective: The viewer will be able to explain how the concept of 'Trees in Dashas' connects tree symbolism with planetary cycles for interpretation, strategic remedies, and balancing personal energies.
+hook: Ever wondered how the ancient wisdom of trees can help navigate life's changing seasons?
+review: lint issues=1 scores={'hook': 3, 'clarity': 5, 'visual_fit': 5, 'narration_visual_match': 5, 'pacing': 5, 'accuracy': 5, 'flow_and_recap': 5}
+revision: lint issues 1 -> 1, kept
+scene 2: repairing layout 'diagram': {"nodes": ["Strategic Remedies", "Balancing Energies"], "columns": null, "rows": null, "events": null, "layers": null, "center": "Trees Dashas"}
+scene 2: layout 'diagram' still incomplete, falling back to bullets
+draft length: 37.8s (target 38s)
+0 definition curious Trees in Dashas 11.4 s words✓
+1 flow calm Interpret Dashas 8.7 s words✓
+2 bullets happy Apply Concepts 9.1 s words✓
+3 recap excited Key Takeaways 7.5 s words✓
+video seconds: 37.8
