@@ -1,7 +1,9 @@
-const { app, BrowserWindow, ipcMain, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, session, shell } = require('electron');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const path = require('node:path');
 
 // Weak-laptop defaults: no GPU process.
@@ -10,21 +12,53 @@ app.disableHardwareAcceleration();
 if (process.platform === 'linux' && process.env.DISPLAY) app.commandLine.appendSwitch('ozone-platform', 'x11');
 
 const ROOT = path.join(__dirname, '..');
-const PORT = Number(process.env.LEARNLOOP_PORT || 3100);
-const APP_URL = `http://127.0.0.1:${PORT}`;
 const DEV = process.env.LEARNLOOP_DEV === '1';
-// Dev aid: LEARNLOOP_ATTACH=1 reuses the backend another instance already started.
+// Dev aid: LEARNLOOP_ATTACH=1 reuses the backend another instance already started (reads runtime.json).
 const ATTACH = process.env.LEARNLOOP_ATTACH === '1';
+const RUNTIME_DIR = () => path.join(app.getPath('userData'), 'runtime');
+
+// Set in boot(): the server's port, and the per-launch secret only this window knows.
+let PORT = 0;
+let TOKEN = '';
+let APP_URL = '';
 
 let db; // embedded PostgreSQL
 let server; // Next.js child process
 let quitting = false;
 
-const LOADING_HTML =
-  'data:text/html;charset=utf-8,' +
-  encodeURIComponent(
-    `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#141312;color:#f3f2f2;font:600 15px system-ui">Starting LearnLoop…</body>`,
-  );
+const page = (html) =>
+  'data:text/html;charset=utf-8,' + encodeURIComponent(`<body style="margin:0;font:14px system-ui;background:#141312;color:#f3f2f2">${html}</body>`);
+const LOADING_HTML = page(
+  '<div style="height:100vh;display:grid;place-items:center;font-weight:600;font-size:15px">Starting LearnLoop…</div>',
+);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const getFreePort = () =>
+  new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.on('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+
+/** A random secret kept in userData (0600). Encrypted with the OS keychain when it is available. */
+function loadOrCreateSecret(name, bytes = 32) {
+  fs.mkdirSync(RUNTIME_DIR(), { recursive: true, mode: 0o700 });
+  const file = path.join(RUNTIME_DIR(), name);
+  if (fs.existsSync(file)) {
+    const raw = fs.readFileSync(file);
+    return raw[0] === 0x7b /* { */ ? JSON.parse(raw.toString()).plain : safeStorage.decryptString(raw);
+  }
+  const secret = crypto.randomBytes(bytes).toString('hex');
+  const body = safeStorage.isEncryptionAvailable()
+    ? safeStorage.encryptString(secret)
+    : Buffer.from(JSON.stringify({ plain: secret }));
+  fs.writeFileSync(file, body, { mode: 0o600 });
+  return secret;
+}
+const hasSecret = (name) => fs.existsSync(path.join(RUNTIME_DIR(), name));
 
 function waitForServer(timeoutMs = 180000) {
   const start = Date.now();
@@ -44,16 +78,47 @@ function waitForServer(timeoutMs = 180000) {
   });
 }
 
-async function startBackend() {
-  const { startEmbeddedDb } = await import('./embedded-db.mjs');
-  db = await startEmbeddedDb({ dataDir: path.join(app.getPath('userData'), 'data') });
+// Only what the server needs: no inherited NODE_OPTIONS, tokens or proxies of other tools.
+const PASS_ENV = [
+  'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'TEMP', 'TMP', 'XDG_RUNTIME_DIR',
+  'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT', 'COMSPEC', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS',
+];
+const cleanEnv = () => Object.fromEntries(PASS_ENV.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
+
+async function boot() {
+  const runtimeFile = path.join(RUNTIME_DIR(), 'runtime.json');
+  if (ATTACH) {
+    ({ port: PORT, token: TOKEN } = JSON.parse(fs.readFileSync(runtimeFile, 'utf8')));
+    APP_URL = `http://127.0.0.1:${PORT}`;
+    return;
+  }
+
+  PORT = Number(process.env.LEARNLOOP_PORT) || (await getFreePort());
+  TOKEN = crypto.randomBytes(32).toString('hex');
+  APP_URL = `http://127.0.0.1:${PORT}`;
+  const dbPort = await getFreePort();
+  const dataDir = path.join(app.getPath('userData'), 'data');
+
+  const { startEmbeddedDb, dbExists, changePassword } = await import('./embedded-db.mjs');
+  // An install that predates per-install passwords still has the old built-in one: start with it, then rotate.
+  const legacy = dbExists(dataDir) && !hasSecret('db-password');
+  const dbPassword = legacy ? 'openmaic-local' : loadOrCreateSecret('db-password', 24);
+  db = await startEmbeddedDb({ dataDir, port: dbPort, password: dbPassword });
+  if (legacy) {
+    await changePassword({ url: db.url, newPassword: loadOrCreateSecret('db-password', 24) });
+    await db.stop();
+    db = await startEmbeddedDb({ dataDir, port: dbPort, password: loadOrCreateSecret('db-password', 24) });
+  }
 
   const env = {
-    ...process.env,
+    ...cleanEnv(),
     DATABASE_URL: db.url,
     OWNER_SINGLE_USER: 'true', // one local owner, no accounts
     PORT: String(PORT),
     HOSTNAME: '127.0.0.1',
+    LEARNLOOP_TOKEN: TOKEN, // see lib/server/local-gate.ts
+    // Provider credential files must live here (lib/ai/vertex-oauth.ts). Unset in dev so existing paths keep working.
+    ...(DEV ? {} : { LEARNLOOP_CREDENTIALS_DIR: path.join(app.getPath('userData'), 'credentials') }),
     NODE_ENV: DEV ? 'development' : 'production',
     // Electron's own binary runs the server as plain Node.
     ELECTRON_RUN_AS_NODE: '1',
@@ -68,7 +133,39 @@ async function startBackend() {
   server.on('exit', (code) => {
     if (!quitting) console.error(`[learnloop] server exited (${code})`);
   });
+  fs.mkdirSync(RUNTIME_DIR(), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(runtimeFile, JSON.stringify({ port: PORT, token: TOKEN }), { mode: 0o600 });
   await waitForServer();
+}
+
+/** The window's session: add the token to requests to our server, and lock down what pages may load. */
+function secureSession() {
+  const ses = session.defaultSession;
+  ses.webRequest.onBeforeSendHeaders({ urls: [`${APP_URL}/*`, `ws://127.0.0.1:${PORT}/*`] }, (details, cb) => {
+    cb({ requestHeaders: { ...details.requestHeaders, 'X-LearnLoop-Token': TOKEN } });
+  });
+  const csp = [
+    "default-src 'self'",
+    // Next injects inline bootstrap scripts; dev additionally needs eval for hot reload.
+    `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self' ws://127.0.0.1:${PORT} https:`,
+    "frame-src 'self' blob: data:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+  ses.webRequest.onHeadersReceived({ urls: [`${APP_URL}/*`] }, (details, cb) => {
+    cb({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [csp] } });
+  });
+  // No device permissions except the microphone (voice tutor) and clipboard for the app itself.
+  ses.setPermissionRequestHandler((wc, permission, cb) =>
+    cb(wc.getURL().startsWith(APP_URL) && ['media', 'clipboard-sanitized-write'].includes(permission)),
+  );
 }
 
 function createWindow() {
@@ -91,10 +188,19 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
+
+  // Links open in the system browser, and only web links: never file:, smb: or custom schemes.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  // The window never leaves our server, so no remote page can ever reach the preload bridge.
+  const stay = (event, url) => {
+    if (!url.startsWith(APP_URL) && !url.startsWith('data:text/html')) event.preventDefault();
+  };
+  win.webContents.on('will-navigate', stay);
+  win.webContents.on('will-redirect', stay);
+
   win.loadURL(LOADING_HTML);
   return win;
 }
@@ -107,15 +213,22 @@ async function shootAndQuit(win) {
   app.quit();
 }
 
-// Secrets never reach the renderer in plaintext storage.
-ipcMain.handle('secrets:encrypt', (_e, plain) =>
-  safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(plain).toString('base64') : null,
-);
-ipcMain.handle('secrets:decrypt', (_e, b64) =>
-  safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(b64, 'base64')) : null,
-);
+// IPC: only our own pages may call, with checked arguments.
+const fromApp = (e) => Boolean(APP_URL) && String(e.senderFrame?.url ?? '').startsWith(APP_URL);
+ipcMain.handle('secrets:encrypt', (e, plain) => {
+  if (!fromApp(e) || typeof plain !== 'string' || plain.length > 16384) return null;
+  return safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(plain).toString('base64') : null;
+});
+ipcMain.handle('secrets:decrypt', (e, b64) => {
+  if (!fromApp(e) || typeof b64 !== 'string' || b64.length > 65536) return null;
+  try {
+    return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(b64, 'base64')) : null;
+  } catch {
+    return null;
+  }
+});
 
-const senderWindow = (e) => BrowserWindow.fromWebContents(e.sender);
+const senderWindow = (e) => (fromApp(e) ? BrowserWindow.fromWebContents(e.sender) : null);
 ipcMain.on('win:minimize', (e) => senderWindow(e)?.minimize());
 ipcMain.on('win:toggle-maximize', (e) => {
   const w = senderWindow(e);
@@ -129,6 +242,7 @@ async function shutdown() {
   if (ATTACH) return;
   server?.kill();
   await db?.stop().catch(() => {});
+  fs.rmSync(path.join(RUNTIME_DIR(), 'runtime.json'), { force: true });
 }
 
 if (!ATTACH && !app.requestSingleInstanceLock()) app.quit();
@@ -136,14 +250,12 @@ if (!ATTACH && !app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(async () => {
   const win = createWindow();
   try {
-    if (!ATTACH) await startBackend();
+    await boot();
+    secureSession();
   } catch (err) {
     console.error('[learnloop] failed to start:', err);
     await win.loadURL(
-      'data:text/html;charset=utf-8,' +
-        encodeURIComponent(
-          `<body style="font:14px system-ui;padding:32px;background:#141312;color:#f3f2f2"><h2>LearnLoop could not start</h2><pre style="white-space:pre-wrap">${String(err?.message ?? err).replace(/</g, '&lt;')}</pre>`,
-        ),
+      page(`<div style="padding:32px"><h2>LearnLoop could not start</h2><pre style="white-space:pre-wrap">${escapeHtml(err?.message ?? err)}</pre></div>`),
     );
     return;
   }

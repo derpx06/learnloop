@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { checkLocalRequest } from '@/lib/server/local-gate';
 import { isAgentRuntimeConfigured, isProWorkbenchEnabled } from '@/lib/config/feature-flags';
 import {
   anonymousOwnerForNavigation,
@@ -23,6 +24,11 @@ function next(request: NextRequest, identity: NavigationIdentity | undefined): N
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Desktop app: only the app's own window (holding the per-launch token) may talk to this server.
+  if (checkLocalRequest({ headers: request.headers, pathname }) !== null) {
+    return new NextResponse('Forbidden', { status: 403 });
+  }
 
   // Return an actual server-side 404 when either half of the workbench is off.
   // Edge middleware cannot reliably inspect server-only deployment variables,

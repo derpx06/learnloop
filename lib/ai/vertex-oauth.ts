@@ -39,11 +39,21 @@ async function readCredential(pathname: string): Promise<AuthorizedUserCredentia
   // This module is imported by the shared provider registry, so keep Node-only
   // modules behind runtime imports. The function is only reached on the server
   // for an operator-configured Vertex OAuth provider.
-  const [{ readFile }, { resolve }] = await Promise.all([
+  const [{ readFile }, { resolve, sep }] = await Promise.all([
     import(/* webpackIgnore: true */ 'node:fs/promises'),
     import(/* webpackIgnore: true */ 'node:path'),
   ]);
-  const raw = await readFile(resolve(process.cwd(), pathname), 'utf8');
+  const resolved = resolve(process.cwd(), pathname);
+  // The desktop app confines credential files to its own folder, so a changed provider setting
+  // cannot point this at an arbitrary file (an SSH key, another program's token).
+  const allowed = process.env.LEARNLOOP_CREDENTIALS_DIR;
+  if (allowed) {
+    const root = resolve(allowed);
+    if (resolved !== root && !resolved.startsWith(root + sep)) {
+      throw new Error('Vertex OAuth credential file must be inside the app credentials folder');
+    }
+  }
+  const raw = await readFile(resolved, 'utf8');
   const parsed: unknown = JSON.parse(raw);
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('Vertex OAuth credential file is not a JSON object');
