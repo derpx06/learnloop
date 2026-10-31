@@ -33,7 +33,9 @@ Security hardening, dead-code removal, packaged-path fixes, logo and icons, priv
 - Gate: installer launches, creates the database, opens Home, generates a course with a Gemini key, plays it, survives restart.
 - Measure: startup time, idle memory, installer size (`scripts/measure-startup.mjs`). Record in `electron/PERF.md`.
 
-**Update (2026-10-31, later):** 
+**Update (2026-10-31, final local verification): the packaged Linux app passes the full 18-step end-to-end check (`node scripts/e2e-desktop.mjs`, `electron/E2E_REPORT.md`) on Next 16.4.3 with the server's node_modules flattened (no symlinks, Windows-safe) and no page errors on any route.** The local verification build was made with `pnpm build:lowmem --fast` (no minification; the machine cannot finish a normal build). Idle memory of that build was 673 MB; a minified build used about 450 to 570 MB earlier. Still to do outside this machine: build the minified installers in Desktop CI (Linux, Windows, macOS), sign them, and re-run the check on the CI artifacts.
+
+**Update (2026-10-31, earlier):** 
 - Security: Next 16.3.3 -> 16.4.3 (several critical RCE advisories), sharp, undici, js-yaml, prosemirror-view, MCP SDK and pinned patched transitive packages: production audit 202 -> 48 advisories, 0 critical (the 6 high left are build-time tooling that is not shipped). Unit tests: 21 files / 134 tests pass. Dev mode on 16.4.3 verified.
 - Packaged app last verified end to end on Next 16.3.3 (17 of 18 steps; the one failure, a CSP rule for blob: URLs, was fixed afterwards). **A production build and full 18-step run on 16.4.3 has not completed locally**: the development laptop's swap is full and `next build` is killed. Run it in Desktop CI (or on a machine with 8 GB free) before shipping.
 - Launch reliability: launcher (`pnpm desktop:start`), doctor (`pnpm desktop:doctor`), single-instance focus, log file, self-healing database password.
