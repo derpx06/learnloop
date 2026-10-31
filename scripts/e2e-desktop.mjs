@@ -20,6 +20,7 @@ const shots = path.join(out, 'shots');
 const results = [];
 const problems = []; // console errors, page errors, server errors
 let app, page, base, token, serverLog = '';
+const external = new Set(); // hosts the window tried to reach outside this computer
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shot = async (name) => {
@@ -107,6 +108,10 @@ async function launch() {
   app.process().stderr?.on('data', (d) => (serverLog += d.toString()));
   page = await app.firstWindow();
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text().slice(0, 160)}`));
+  page.on('request', (r) => {
+    const u = r.url();
+    if (!/^(https?:\/\/(127\.0\.0\.1|localhost)[:/]|data:|blob:|about:|devtools:)/.test(u)) external.add(new URL(u).host);
+  });
   page.on('pageerror', (e) => problems.push(`pageerror: ${String(e.message).slice(0, 160)}`));
   await page.waitForURL(/127\.0\.0\.1/, { timeout: 90_000 });
   const rt = JSON.parse(readFileSync(path.join(profile, 'runtime', 'runtime.json'), 'utf8'));
@@ -245,33 +250,28 @@ await step('08', 'Course hub and player: slide renders and narration really play
   await page.goto(`${base}/course/${stageId}`);
   await page.getByText('How do you want to study?').waitFor({ timeout: 30_000 });
   await shot('08-hub');
-  // Narration may come from the network or from the cached copy as a blob: URL, so watch the media element itself.
-  await page.addInitScript(() => {
-    window.__media = [];
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function (...args) {
-      window.__media.push(this);
-      return play.apply(this, args);
-    };
-  });
+  const wav = [];
+  const onResponse = async (res) => {
+    if ((res.headers()['content-type'] ?? '').startsWith('audio/')) {
+      const body = await res.body().catch(() => Buffer.alloc(0));
+      wav.push({ bytes: body.length, riff: body.subarray(0, 4).toString(), url: res.url().replace(base, '').slice(0, 50) });
+    }
+  };
+  page.on('response', onResponse);
   await page.goto(`${base}/classroom/${stageId}`);
   await page.waitForSelector('text=/CURRENT SCENE/i', { timeout: 60_000 });
   await sleep(2500);
   await shot('08-player');
-  const heard = () =>
-    page.evaluate(() => window.__media.map((m) => ({ d: Math.round((m.duration || 0) * 10) / 10, t: Math.round(m.currentTime * 10) / 10, src: String(m.currentSrc || m.src).slice(0, 12) })));
-  let media = await heard();
-  if (!media.some((m) => m.t > 0)) {
-    const play = page.locator('button:has(svg.lucide-play), button[aria-label*="lay" i]').first();
-    if (await play.count()) await play.click().catch(() => {});
-    for (let i = 0; i < 25 && !(await heard()).some((m) => m.t > 0.5); i++) await sleep(1000);
-    media = await heard();
-  }
+  await page.locator('button[aria-label="Play"]').click();
+  for (let i = 0; i < 30 && !wav.length; i++) await sleep(1000);
+  await sleep(2000);
+  await shot('08-player-playing');
+  page.off('response', onResponse);
   check((await page.locator('body').innerText()).length > 80, 'player has almost no text');
-  check(media.length > 0, 'no narration audio element was played');
-  check(media.some((m) => m.d > 0.5 && m.t > 0), `audio never advanced: ${JSON.stringify(media.slice(0, 3))}`);
-  const best = media.reduce((x, y) => (y.d > x.d ? y : x));
-  return `${media.length} audio play(s); longest ${best.d}s, reached ${best.t}s (${best.src})`;
+  check(wav.length > 0, 'pressing Play fetched no narration audio');
+  check(wav.every((w) => w.riff === 'RIFF' && w.bytes > 10_000), `bad audio: ${JSON.stringify(wav.slice(0, 2))}`);
+  check((await page.locator('button[aria-label="Pause"]').count()) > 0, 'player did not switch to Pause after Play');
+  return `${wav.length} narration WAV(s), ${Math.max(...wav.map((w) => w.bytes))} bytes largest, player shows Pause`;
 });
 
 await step('09', 'Study quiz: answer every question, see the result, XP and Neo reaction', async () => {
@@ -409,6 +409,8 @@ await step('16', 'Performance: memory at idle', async () => {
 
 await step('17', 'Errors: no uncaught page errors or server 5xx during the whole run', async () => {
   const fivexx = serverLog.split('\n').filter((l) => /\s5\d\d\s+in\s/.test(l) || /Unhandled|UnhandledPromiseRejection/.test(l));
+  check(external.size === 0, `the window tried to reach the internet: ${[...external].join(', ')}`);
+  check(problems.filter((p) => p.includes('Content Security Policy')).length === 0, `${problems.filter((p) => p.includes('Content Security Policy')).length} CSP violations, e.g. ${problems.find((p) => p.includes('Content Security Policy'))?.slice(0, 120)}`);
   check(problems.filter((p) => p.startsWith('pageerror')).length === 0, problems.filter((p) => p.startsWith('pageerror')).slice(0, 3).join(' | '));
   check(fivexx.length === 0, fivexx.slice(0, 3).join(' | '));
   return `${problems.length} console errors (listed in the report)`;

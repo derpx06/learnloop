@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useMemo, useState } from 'react'
+import { getAssetUrlsByMetaUrl } from '@tldraw/assets/urls'
 import 'tldraw/tldraw.css'
 import {
 	DefaultSizeStyle,
@@ -22,6 +23,9 @@ import { CustomHelperButtons } from './components/CustomHelperButtons'
 import { AgentHighlightOverlayUtil } from './overlays/AgentHighlightOverlayUtil'
 import { TargetAreaTool } from './tools/TargetAreaTool'
 import { TargetShapeTool } from './tools/TargetShapeTool'
+
+// Fonts and icons are bundled with the app (tldraw would otherwise fetch them from cdn.tldraw.com).
+const assetUrls = getAssetUrlsByMetaUrl()
 
 // Customize tldraw's styles to play to the agent's strengths
 DefaultSizeStyle.setDefaultValue('s')
@@ -107,6 +111,7 @@ function App({
 			<div className="tldraw-agent-container">
 				<div className="tldraw-canvas">
 					<Tldraw
+						assetUrls={assetUrls}
 						persistenceKey={storageKey}
 						shapeUtils={shapeUtils}
 						tools={tools}
