@@ -212,7 +212,8 @@ function secureSession() {
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' ws://127.0.0.1:${PORT} https:`,
+    // blob:/data: are in-memory copies the page makes itself (decoded audio, canvas exports), never network traffic.
+    `connect-src 'self' ws://127.0.0.1:${PORT} https: blob: data:`,
     "frame-src 'self' blob: data:",
     "worker-src 'self' blob:",
     "object-src 'none'",
