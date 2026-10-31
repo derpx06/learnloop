@@ -28,11 +28,13 @@
     "eval:orchestration": "tsx eval/orchestration/runner.ts",
     "eval:orchestration:answering": "tsx eval/orchestration/answering-runner.ts",
     "eval:orchestration:answer-content": "tsx eval/orchestration/answer-content-runner.ts",
-    "desktop:dev": "LEARNLOOP_DEV=1 electron .",
+    "desktop:dev": "node scripts/run-desktop.mjs --dev",
     "build:lowmem": "node scripts/build-lowmem.mjs",
     "desktop:stage": "node scripts/stage-desktop.mjs",
     "desktop:pack": "pnpm desktop:stage && electron-builder --dir --projectDir build",
-    "desktop:dist": "pnpm desktop:stage && electron-builder --projectDir build"
+    "desktop:dist": "pnpm desktop:stage && electron-builder --projectDir build",
+    "desktop:start": "node scripts/run-desktop.mjs",
+    "desktop:doctor": "node scripts/desktop-doctor.mjs"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^4.0.103",
