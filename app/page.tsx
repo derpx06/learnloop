@@ -730,7 +730,7 @@ function HomePage() {
         <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-8 pb-10 pt-7">
           <div className="flex items-end justify-between gap-6">
             <div className="min-w-0 flex-1">
-              <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-tight">
+              <h1 suppressHydrationWarning className="m-0 text-[30px] font-bold leading-[1.15] tracking-tight">
                 {greeting}
                 {nickname ? `, ${nickname}` : ''}
               </h1>
