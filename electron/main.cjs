@@ -43,19 +43,27 @@ const getFreePort = () =>
     });
   });
 
-/** A random secret kept in userData (0600). Encrypted with the OS keychain when it is available. */
-function loadOrCreateSecret(name, bytes = 32) {
+/**
+ * A random secret kept in userData as a 0600 file. It is plain on purpose: the OS keychain can change under us
+ * (a reset keyring, another app name, a moved profile) and then an encrypted file becomes unreadable and locks the
+ * user out of their own data. Files written by older builds (encrypted or JSON) are still read.
+ * Throws if an older encrypted file cannot be decrypted.
+ */
+function readSecret(name) {
+  const raw = fs.readFileSync(path.join(RUNTIME_DIR(), name));
+  const text = raw.toString('utf8').trim();
+  if (/^[0-9a-f]{16,}$/.test(text)) return text;
+  if (text.startsWith('{')) return JSON.parse(text).plain;
+  return safeStorage.decryptString(raw);
+}
+function writeSecret(name, value) {
   fs.mkdirSync(RUNTIME_DIR(), { recursive: true, mode: 0o700 });
-  const file = path.join(RUNTIME_DIR(), name);
-  if (fs.existsSync(file)) {
-    const raw = fs.readFileSync(file);
-    return raw[0] === 0x7b /* { */ ? JSON.parse(raw.toString()).plain : safeStorage.decryptString(raw);
-  }
+  fs.writeFileSync(path.join(RUNTIME_DIR(), name), value, { mode: 0o600 });
+}
+function loadOrCreateSecret(name, bytes = 32) {
+  if (fs.existsSync(path.join(RUNTIME_DIR(), name))) return readSecret(name);
   const secret = crypto.randomBytes(bytes).toString('hex');
-  const body = safeStorage.isEncryptionAvailable()
-    ? safeStorage.encryptString(secret)
-    : Buffer.from(JSON.stringify({ plain: secret }));
-  fs.writeFileSync(file, body, { mode: 0o600 });
+  writeSecret(name, secret);
   return secret;
 }
 const hasSecret = (name) => fs.existsSync(path.join(RUNTIME_DIR(), name));
@@ -101,15 +109,32 @@ async function boot() {
   if (!DEV) fs.mkdirSync(path.join(app.getPath('userData'), 'files'), { recursive: true, mode: 0o700 });
 
   const { startEmbeddedDb, dbExists, changePassword } = await import('./embedded-db.mjs');
-  // An install that predates per-install passwords still has the old built-in one: start with it, then rotate.
-  const legacy = dbExists(dataDir) && !hasSecret('db-password');
-  const dbPassword = legacy ? 'openmaic-local' : loadOrCreateSecret('db-password', 24);
-  db = await startEmbeddedDb({ dataDir, port: dbPort, password: dbPassword });
-  if (legacy) {
-    await changePassword({ url: db.url, newPassword: loadOrCreateSecret('db-password', 24) });
-    await db.stop();
-    db = await startEmbeddedDb({ dataDir, port: dbPort, password: loadOrCreateSecret('db-password', 24) });
+  const startDb = (password, recover = false) => startEmbeddedDb({ dataDir, port: dbPort, password, recover });
+  const newPassword = () => crypto.randomBytes(24).toString('hex');
+  let dbPassword;
+  let rotateFrom = null; // set when the stored password has to be replaced
+  if (dbExists(dataDir) && !hasSecret('db-password')) {
+    rotateFrom = { password: 'openmaic-local', recover: false }; // very first builds used a built-in password
+  } else if (hasSecret('db-password')) {
+    try {
+      dbPassword = readSecret('db-password');
+    } catch (err) {
+      console.error('[learnloop] stored database password is unreadable; resetting it (data is kept):', err.message);
+      rotateFrom = { password: newPassword(), recover: true };
+    }
+  } else {
+    dbPassword = loadOrCreateSecret('db-password', 24);
   }
+  if (rotateFrom) {
+    const fresh = newPassword();
+    db = await startDb(rotateFrom.password, rotateFrom.recover);
+    // In recovery the database trusts this computer only, so no password is needed to set the new one.
+    await changePassword({ url: rotateFrom.recover ? db.url.replace(/:[^:@/]*@/, '@') : db.url, newPassword: fresh });
+    await db.stop();
+    writeSecret('db-password', fresh);
+    dbPassword = fresh;
+  }
+  db = await startDb(dbPassword);
 
   const env = {
     ...cleanEnv(),
