@@ -2608,7 +2608,8 @@
     "continue": "Continue learning",
     "resume": "Resume",
     "scenes": "scenes",
-    "noCourseYet": "Your first course will show up here."
+    "noCourseYet": "Your first course will show up here.",
+    "welcome": "Welcome"
   },
   "play": {
     "loading": {

@@ -30,6 +30,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // "Study" opens the study page of the most recently updated course (or Home when there is none yet).
+  const [studyHref, setStudyHref] = useState('/');
+  useEffect(() => {
+    let stale = false;
+    fetch('/api/stages')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { stages?: { id: string; updatedAt: number }[] } | null) => {
+        if (stale) return;
+        const latest = [...(d?.stages ?? [])].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        setStudyHref(latest ? `/course/${encodeURIComponent(latest.id)}` : '/');
+      })
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, [pathname]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
   // Search lives on Home: go there (if needed) and focus the course search.
@@ -78,7 +94,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       const item = RAIL_ITEMS.find((i) => i.key === want);
       if (!item) return;
       e.preventDefault();
-      if (item.href) router.push(item.href);
+      const target = item.id === 'study' ? studyHref : item.href;
+      if (target) router.push(target);
       else {
         setSettingsLoaded(true);
         setSettingsOpen(true);
@@ -86,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [router, focusSearch]);
+  }, [router, focusSearch, studyHref]);
 
   const crumb =
     pathname === '/' ? 'Home' : (CRUMBS.find(([p]) => pathname.startsWith(p))?.[1] ?? '');
@@ -95,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="ll-shell">
       <TitleBar crumb={crumb} online={online} onSearch={focusSearch} />
       <div className="flex min-h-0 flex-1">
-        <Rail onSettings={() => openSettings()} />
+        <Rail onSettings={() => openSettings()} studyHref={studyHref} />
         <main className="ll-sheet">{children}</main>
       </div>
       <StatusBar />

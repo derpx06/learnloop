@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
       'lib/server/agent-runtime/import-pptx-worker.mjs',
       // Read from disk at runtime (cwd-relative), so tracing cannot see them.
       'lib/prompts/**',
+      // imported as ESM at runtime by the Pro workspace page; the tracer only follows require()
+      'node_modules/.pnpm/postcss@8.*/node_modules/postcss/**',
       'lib/pbl/v2/prompts/**',
       'skills/openmaic/**',
       'skills/agent-runtime/**',

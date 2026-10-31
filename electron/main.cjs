@@ -231,6 +231,9 @@ async function boot() {
     OWNER_SINGLE_USER: 'true', // one local owner, no accounts
     PORT: String(PORT),
     HOSTNAME: '127.0.0.1',
+    // The server must run in the same timezone as the window, or any server-rendered date or time (the Home greeting,
+    // timestamps) disagrees with what the window shows. Without TZ, Node under Electron falls back to UTC.
+    TZ: process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone,
     LEARNLOOP_TOKEN: TOKEN, // see lib/server/local-gate.ts
     // Background job pollers default to every second; a lesson app does not need that on a weak laptop.
     OPENMAIC_AGENT_RUNTIME_SCAN_INTERVAL_MS: '5000',

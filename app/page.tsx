@@ -1,6 +1,13 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useDeferredValue } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useDeferredValue,
+  useSyncExternalStore,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -120,6 +127,7 @@ import {
 } from '@/lib/workbench/workspace-session-memory';
 
 const log = createLogger('Home');
+const noopSubscribe = () => () => {};
 
 const RECENT_OPEN_STORAGE_KEY = 'recentClassroomsOpen';
 const INTERACTIVE_MODE_STORAGE_KEY = 'interactiveModeEnabled';
@@ -672,13 +680,20 @@ function HomePage() {
     }
   };
 
-  const hour = new Date().getHours();
+  // The page is prerendered at build time, so the hour must be read in the window after hydration (server snapshot -1).
+  const hour = useSyncExternalStore(
+    noopSubscribe,
+    () => new Date().getHours(),
+    () => -1,
+  );
   const greeting =
-    hour < 12
-      ? t('library.goodMorning')
-      : hour < 18
-        ? t('library.goodAfternoon')
-        : t('library.goodEvening');
+    hour < 0
+      ? t('library.welcome')
+      : hour < 12
+        ? t('library.goodMorning')
+        : hour < 18
+          ? t('library.goodAfternoon')
+          : t('library.goodEvening');
   const lastCourse = classrooms[0];
 
   return (
@@ -730,7 +745,7 @@ function HomePage() {
         <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-8 pb-10 pt-7">
           <div className="flex items-end justify-between gap-6">
             <div className="min-w-0 flex-1">
-              <h1 suppressHydrationWarning className="m-0 text-[30px] font-bold leading-[1.15] tracking-tight">
+              <h1 className="m-0 text-[30px] font-bold leading-[1.15] tracking-tight">
                 {greeting}
                 {nickname ? `, ${nickname}` : ''}
               </h1>

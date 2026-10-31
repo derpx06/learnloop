@@ -281,7 +281,8 @@ await step('09', 'Study quiz: answer every question, see the result, XP and Neo 
   const total = Number(/of (\d+)/.exec(await page.getByText(/Question 1 of/).innerText())[1]);
   const before = await page.evaluate(() => Number(JSON.parse(localStorage.getItem('learnloop-play') ?? '{"state":{"xp":0}}').state.xp));
   for (let i = 0; i < total; i++) {
-    await page.getByRole('button', { name: /^A\s/ }).first().click();
+    // the options container: answers can be math, so their accessible names do not start with "A "
+    await page.locator('.gap-2\\.5 > button:not([disabled])').first().click();
     await sleep(300);
     const next = page.getByRole('button', { name: /^(Next|See results)$/ });
     await next.click();
