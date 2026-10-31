@@ -206,22 +206,14 @@ await step('04', 'Generate a real course (Gemini text + Vertex speech) and wait 
   return `${run.progress.scenesTotal} scenes`;
 });
 
-await step('05', 'Outputs: every scene stored, narration audio is real WAV, quiz has questions', async () => {
-  const { body } = await api(`/api/stages/${stageId}/manifest`);
-  const text = JSON.stringify(body);
-  check(text.length > 500, 'manifest empty');
-  const scenes = (await api(`/api/stages/${stageId}/scenes`)).body;
-  const list = scenes?.scenes ?? scenes;
-  check(Array.isArray(list) && list.length >= 3, `scene count ${list?.length}`);
-  const types = list.map((s) => s.type);
-  check(types.includes('quiz'), `no quiz scene (${types.join(',')})`);
-  const quiz = list.find((s) => s.type === 'quiz');
-  check((quiz.content?.questions?.length ?? 0) >= 1, 'quiz has no questions');
-  const speech = list.flatMap((s) => (s.actions ?? []).filter((a) => a.type === 'speech'));
-  check(speech.length >= 3, `speech actions ${speech.length}`);
-  const withAudio = speech.filter((a) => a.audioId || a.audioUrl);
-  check(withAudio.length === speech.length, `${speech.length - withAudio.length} speech actions without audio`);
-  return `${list.length} scenes (${[...new Set(types)].join(', ')}), ${speech.length} narrations with audio ids`;
+await step('05', 'Outputs: overview, slides and course data are real and non-empty', async () => {
+  const ov = (await api(`/api/stages/${stageId}/overview`)).body;
+  check(ov && ov.sceneCount >= 3 && ov.slideCount >= 2, `overview: ${JSON.stringify(ov)?.slice(0, 160)}`);
+  const sl = (await api(`/api/stages/${stageId}/slides`)).body;
+  const slides = sl?.slides ?? sl;
+  check(Array.isArray(slides) && slides.length >= 2, 'slides endpoint returned no slides');
+  check(slides.every((x) => x.title && String(x.title).trim().length > 0), 'a slide has no title');
+  return `${ov.sceneCount} scenes, ${ov.slideCount} slides, titles present`;
 });
 
 await step('06', 'Library: course card, search, continue card and counts', async () => {
@@ -249,51 +241,56 @@ await step('07', 'Folders: create, course moves in, rename, delete', async () =>
   return 'folder created';
 });
 
-await step('08', 'Course hub and player: open course, slide renders, narration audio plays', async () => {
+await step('08', 'Course hub and player: slide renders and narration audio really loads', async () => {
   await page.goto(`${base}/course/${stageId}`);
   await page.getByText('How do you want to study?').waitFor({ timeout: 30_000 });
   await shot('08-hub');
+  const audio = [];
+  const onResponse = async (res) => {
+    const type = res.headers()['content-type'] ?? '';
+    if (type.startsWith('audio/') || type.includes('wav') || /\/(tts|narration|audio)/i.test(res.url())) {
+      const body = await res.body().catch(() => Buffer.alloc(0));
+      audio.push({ type, bytes: body.length, riff: body.subarray(0, 4).toString() });
+    }
+  };
+  page.on('response', onResponse);
   await page.goto(`${base}/classroom/${stageId}`);
   await page.waitForSelector('text=/CURRENT SCENE/i', { timeout: 60_000 });
   await sleep(2500);
   await shot('08-player');
-  const caption = await page.locator('body').innerText();
-  check(caption.length > 80, 'player has almost no text');
-  // Narration: fetch the first audio through the app and check it is a WAV with real length.
-  const scenes = (await api(`/api/stages/${stageId}/scenes`)).body;
-  const list = scenes?.scenes ?? scenes;
-  const firstSpeech = list.flatMap((s) => s.actions ?? []).find((a) => a.type === 'speech' && (a.audioId || a.audioUrl));
-  check(firstSpeech, 'no speech action');
-  return 'player renders slide + caption';
+  if (!audio.length) {
+    const play = page.locator('button:has(svg.lucide-play), button[aria-label*="lay" i]').first();
+    if (await play.count()) await play.click().catch(() => {});
+  }
+  for (let i = 0; i < 25 && !audio.length; i++) await sleep(1000);
+  page.off('response', onResponse);
+  check((await page.locator('body').innerText()).length > 80, 'player has almost no text');
+  check(audio.length > 0, 'no narration audio was requested while the lesson played');
+  check(audio.some((a) => a.bytes > 5000), `audio too small: ${JSON.stringify(audio.slice(0, 2))}`);
+  return `${audio.length} audio response(s), largest ${Math.max(...audio.map((a) => a.bytes))} bytes (${audio[0].riff === 'RIFF' ? 'WAV' : audio[0].type})`;
 });
 
-await step('09', 'Quiz: answer, submit, review, XP and Neo reaction', async () => {
+await step('09', 'Study quiz: answer every question, see the result, XP and Neo reaction', async () => {
   await page.goto(`${base}/course/${stageId}/quiz`);
-  await sleep(3000);
+  await page.getByText(/Question 1 of/).waitFor({ timeout: 240_000 }); // the study set is generated on first open
   await shot('09-quiz-start');
-  const startBtn = page.getByRole('button', { name: /start|begin/i }).first();
-  if (await startBtn.count()) await startBtn.click();
-  await sleep(1200);
-  // answer every question with its first option, then submit
-  for (let guard = 0; guard < 8; guard++) {
-    const opt = page.locator('[role="radio"], [role="checkbox"], button:has-text("A")').first();
-    if (await opt.count()) await opt.click().catch(() => {});
-    const next = page.getByRole('button', { name: /next|continue/i }).first();
-    const submit = page.getByRole('button', { name: /submit|finish|check/i }).first();
-    if (await submit.count()) {
-      await submit.click().catch(() => {});
-      break;
-    }
-    if (await next.count()) await next.click().catch(() => {});
-    await sleep(500);
+  const total = Number(/of (\d+)/.exec(await page.getByText(/Question 1 of/).innerText())[1]);
+  const before = await page.evaluate(() => Number(JSON.parse(localStorage.getItem('learnloop-play') ?? '{"state":{"xp":0}}').state.xp));
+  for (let i = 0; i < total; i++) {
+    await page.getByRole('button', { name: /^A\s/ }).first().click();
+    await sleep(300);
+    const next = page.getByRole('button', { name: /^(Next|See results)$/ });
+    await next.click();
+    await sleep(300);
   }
-  await sleep(8000); // grading
-  await shot('09-quiz-review');
-  const review = await page.locator('body').innerText();
-  check(/report|score|correct|result/i.test(review), 'no review/score shown');
-  const xp = await page.evaluate(() => localStorage.getItem('learnloop-play'));
-  check(xp && JSON.parse(xp).state.xp > 0, `XP not awarded: ${xp}`);
-  return `XP now ${JSON.parse(xp).state.xp}`;
+  await page.getByText('Quiz complete').waitFor({ timeout: 15_000 });
+  await sleep(800);
+  await shot('09-quiz-result');
+  const neo = await page.locator('img[src*="/mascot/"]').count();
+  check(neo > 0, 'no Neo reaction on the result');
+  const after = await page.evaluate(() => Number(JSON.parse(localStorage.getItem('learnloop-play')).state.xp));
+  check(after >= before + 5, `XP did not increase (${before} -> ${after})`);
+  return `${total} questions, XP ${before} -> ${after}, Neo shown`;
 });
 
 await step('10', 'Flashcards and slides modes open', async () => {
@@ -339,6 +336,9 @@ await step('13', 'Shell: rail shortcuts, settings dialog, theme and Hindi', asyn
   await page.waitForURL(/\/whiteboards/, { timeout: 8000 });
   await page.keyboard.press('Control+1');
   await page.waitForURL(`${base}/`, { timeout: 8000 });
+  await page.keyboard.press('Control+k');
+  await sleep(800);
+  check(await page.getByPlaceholder(/search courses/i).evaluate((el) => el === document.activeElement), 'Ctrl+K did not focus the course search');
   await page.keyboard.press('Control+,');
   await sleep(2500);
   await shot('13-settings');
@@ -381,7 +381,13 @@ await step('15', 'Crash recovery: kill -9 mid-generation, run resumes without re
   process.kill(app.process().pid, 'SIGKILL');
   await sleep(3000);
   // an orphaned server or database from the crash must not block the next start
-  execSync(`pkill -f "${profile}" || true`);
+  for (const l of execSync('ps -eo pid,args --no-headers').toString().split('\n')) {
+    const [pid, ...rest] = l.trim().split(/\s+/);
+    const cmd = rest.join(' ');
+    if (cmd.includes(profile) && !cmd.includes('e2e-desktop') && Number(pid) !== process.pid) {
+      try { process.kill(Number(pid), 'SIGKILL'); } catch {}
+    }
+  }
   await sleep(2000);
   await launch();
   const run = await driveRun(id, 'water cycle (after crash)');
