@@ -157,6 +157,7 @@ async function boot() {
     // In recovery the database trusts this computer only, so no password is needed to set the new one.
     await changePassword({ url: rotateFrom.recover ? db.url.replace(/:[^:@/]*@/, '@') : db.url, newPassword: fresh });
     await db.stop();
+    fs.rmSync(path.join(dataDir, 'pg_hba_recover.conf'), { force: true }); // the temporary trust rules are never kept
     writeSecret('db-password', fresh);
     dbPassword = fresh;
   }
