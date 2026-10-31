@@ -19,13 +19,23 @@ Built by Team CodeCrafts for Vortexa 3.0. Runs on Windows, macOS and Linux.
 Download the installer for your system from the Releases page (Windows `.exe`, macOS `.dmg`, Linux `.AppImage` / `.deb`).
 On first launch, LearnLoop asks which language model and voice to use.
 
-## Develop
+## Run it
 ```
 pnpm install
-pnpm desktop:dev        # starts the embedded database, the server and the window
+pnpm desktop:start      # opens the packaged app (dist/), or development mode if none is built
+pnpm desktop:dev        # development mode (the first start compiles pages: allow a minute or two)
+pnpm desktop:doctor     # explains why it will not open and what to do
+```
+Always start it through these commands: they clear `ELECTRON_RUN_AS_NODE` (terminals inside Electron-based editors set it,
+and the app then opens nothing), retry without the Linux sandbox if needed, and print the reason when it cannot start.
+Opening it a second time brings the first window forward. Logs: `<app data>/logs/main.log` (on Linux `~/.config/LearnLoop/`).
+
+## Build and test
+```
 npx tsc --noEmit        # type-check
 pnpm build:lowmem       # production build (low memory)
-pnpm desktop:dist       # package installers for this OS
+pnpm desktop:pack       # unpacked app in dist/ (pnpm desktop:dist makes the installers)
+node scripts/e2e-desktop.mjs   # full end-to-end check of the packaged app (writes electron/E2E_REPORT.md)
 ```
 Testing checklist: `electron/TEST_PLAN.md`. Release plan: `RELEASE_ROADMAP.md`. Privacy: `PRIVACY.md`.
 

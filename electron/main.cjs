@@ -1,16 +1,44 @@
-const { app, BrowserWindow, ipcMain, safeStorage, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } = require('electron');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
 const path = require('node:path');
+const util = require('node:util');
+
+/**
+ * Everything the app prints is also written to <userData>/logs/main.log (the server's output too), so a failed start can
+ * be diagnosed afterwards. The file is trimmed when it grows past 2 MB. No secrets are ever logged by the app.
+ */
+function setupLogFile() {
+  try {
+    const dir = path.join(app.getPath('userData'), 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'main.log');
+    if (fs.existsSync(file) && fs.statSync(file).size > 2_000_000) fs.renameSync(file, `${file}.1`);
+    const stream = fs.createWriteStream(file, { flags: 'a' });
+    const write = (level, args) =>
+      stream.write(`${new Date().toISOString()} ${level} ${args.map((a) => (typeof a === 'string' ? a : util.inspect(a))).join(' ')}\n`);
+    for (const level of ['log', 'warn', 'error']) {
+      const original = console[level].bind(console);
+      console[level] = (...args) => {
+        original(...args);
+        write(level, args);
+      };
+    }
+    return { write, file };
+  } catch {
+    return { write: () => {}, file: null };
+  }
+}
 
 // Weak-laptop defaults: no GPU process.
 app.disableHardwareAcceleration();
 // Wayland sessions can paint a frameless window blank with the GPU off; XWayland is reliable.
 if (process.platform === 'linux' && process.env.DISPLAY) app.commandLine.appendSwitch('ozone-platform', 'x11');
 
+const logger = setupLogFile();
 const ROOT = path.join(__dirname, '..');
 const DEV = process.env.LEARNLOOP_DEV === '1';
 // Dev aid: LEARNLOOP_ATTACH=1 reuses the backend another instance already started (reads runtime.json).
@@ -225,7 +253,16 @@ async function boot() {
     : [standalone];
   if (!DEV && !fs.existsSync(standalone)) throw new Error('No production build found (run the build first).');
   setStatus('Starting the app…');
-  server = spawn(process.execPath, args, { cwd: DEV ? ROOT : serverRoot, env, stdio: 'inherit' });
+  server = spawn(process.execPath, args, { cwd: DEV ? ROOT : serverRoot, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // The server's output goes to the terminal and to the log file.
+  server.stdout.on('data', (d) => {
+    process.stdout.write(d);
+    logger.write('server', [d.toString().trimEnd()]);
+  });
+  server.stderr.on('data', (d) => {
+    process.stderr.write(d);
+    logger.write('server-err', [d.toString().trimEnd()]);
+  });
   server.on('exit', (code) => {
     if (!quitting) console.error(`[learnloop] server exited (${code})`);
   });
@@ -347,6 +384,15 @@ async function shutdown() {
 
 // embedded-postgres registers its own exit hook, which calls a callback Electron's exit event never provides and so
 // prints an unhandled rejection at shutdown. The app already stops the database itself (shutdown()), so drop only that one.
+process.on('uncaughtException', (err) => {
+  console.error('[learnloop] fatal error:', err);
+  try {
+    dialog.showErrorBox('LearnLoop hit a problem', `${err?.message ?? err}\n\nDetails are in ${logger.file ?? 'the log folder'}`);
+  } catch {
+    /* no UI yet */
+  }
+});
+
 process.on('unhandledRejection', (err) => {
   if (String(err && err.message).includes('done is not a function')) return;
   console.error('[learnloop] unhandled rejection:', err);
