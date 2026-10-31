@@ -22,16 +22,28 @@ let PORT = 0;
 let TOKEN = '';
 let APP_URL = '';
 
+let win; // the main window
 let db; // embedded PostgreSQL
 let server; // Next.js child process
 let quitting = false;
 
 const page = (html) =>
   'data:text/html;charset=utf-8,' + encodeURIComponent(`<body style="margin:0;font:14px system-ui;background:#141312;color:#f3f2f2">${html}</body>`);
-const LOADING_HTML = page(
-  '<div style="height:100vh;display:grid;place-items:center;font-weight:600;font-size:15px">Starting LearnLoop…</div>',
-);
+const LOADING_HTML = page(`
+  <style>
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .box { height: 100vh; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; }
+    .ring { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #43403d; border-top-color: #ff563c; animation: spin 0.9s linear infinite; }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    p { margin: 0; max-width: 360px; color: #b8b4b4; font-size: 13px; line-height: 1.5; }
+  </style>
+  <div class="box"><div class="ring"></div><h1>Starting LearnLoop</h1><p id="s">Getting things ready…</p></div>`);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Tells the person what the app is doing while the loading page is up. */
+const setStatus = (text) =>
+  win?.webContents
+    .executeJavaScript(`document.getElementById('s') && (document.getElementById('s').textContent = ${JSON.stringify(text)})`)
+    .catch(() => {});
 
 const getFreePort = () =>
   new Promise((resolve, reject) => {
@@ -112,6 +124,22 @@ function waitForServer(timeoutMs = 180000) {
   });
 }
 
+/** Dev mode compiles each page on first request; do that here, with a message, so the window never sits blank. */
+function warmUp() {
+  setStatus('Compiling the first screen (development mode, first start only; this can take a minute or two)…');
+  return new Promise((resolve) => {
+    const req = http.get(`${APP_URL}/`, { headers: { 'x-learnloop-token': TOKEN } }, (res) => {
+      res.resume();
+      res.on('end', resolve);
+    });
+    req.on('error', resolve);
+    req.setTimeout(5 * 60_000, () => {
+      req.destroy();
+      resolve();
+    });
+  });
+}
+
 // Only what the server needs: no inherited NODE_OPTIONS, tokens or proxies of other tools.
 const PASS_ENV = [
   'PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'TEMP', 'TMP', 'XDG_RUNTIME_DIR',
@@ -135,6 +163,7 @@ async function boot() {
   if (!DEV) fs.mkdirSync(path.join(app.getPath('userData'), 'files'), { recursive: true, mode: 0o700 });
 
   const { startEmbeddedDb, dbExists, changePassword } = await import('./embedded-db.mjs');
+  setStatus('Starting the local database…');
   const startDb = (password, recover = false) => startEmbeddedDb({ dataDir, port: dbPort, password, recover });
   const newPassword = () => crypto.randomBytes(24).toString('hex');
   let dbPassword;
@@ -190,6 +219,7 @@ async function boot() {
     ? [path.join(ROOT, 'node_modules', 'next', 'dist', 'bin', 'next'), 'dev', '-p', String(PORT), '-H', '127.0.0.1']
     : [standalone];
   if (!DEV && !fs.existsSync(standalone)) throw new Error('No production build found (run the build first).');
+  setStatus('Starting the app…');
   server = spawn(process.execPath, args, { cwd: DEV ? ROOT : serverRoot, env, stdio: 'inherit' });
   server.on('exit', (code) => {
     if (!quitting) console.error(`[learnloop] server exited (${code})`);
@@ -197,6 +227,7 @@ async function boot() {
   fs.mkdirSync(RUNTIME_DIR(), { recursive: true, mode: 0o700 });
   fs.writeFileSync(runtimeFile, JSON.stringify({ port: PORT, token: TOKEN }), { mode: 0o600 });
   await waitForServer();
+  if (DEV) await warmUp();
 }
 
 /** The window's session: add the token to requests to our server, and lock down what pages may load. */
@@ -231,7 +262,7 @@ function secureSession() {
 }
 
 function createWindow() {
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 1024,
@@ -315,10 +346,20 @@ process.on('unhandledRejection', (err) => {
   console.error('[learnloop] unhandled rejection:', err);
 });
 
-if (!ATTACH && !app.requestSingleInstanceLock()) app.quit();
+if (!ATTACH && !app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // Opening the app a second time brings the first window forward instead of doing nothing.
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+}
 
 app.whenReady().then(async () => {
-  const win = createWindow();
+  createWindow();
   try {
     await boot();
     secureSession();
@@ -329,6 +370,7 @@ app.whenReady().then(async () => {
     );
     return;
   }
+  setStatus('Opening…');
   await win.loadURL(APP_URL + (process.env.LEARNLOOP_SHOT_PATH || ''));
   if (process.env.LEARNLOOP_SHOT) void shootAndQuit(win);
 });
