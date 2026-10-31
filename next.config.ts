@@ -67,6 +67,8 @@ const nextConfig: NextConfig = {
   ...(LOW_MEM
     ? {
         webpack(config: any, { isServer, webpack }: { isServer: boolean; webpack: any }) {
+          // Optional, for machines with very little free memory: skip minification (bigger bundles, same behaviour).
+          if (process.env.LEARNLOOP_NO_MINIFY === '1') config.optimization.minimize = false;
           if (!isServer) {
             config.plugins.push(
               new webpack.NormalModuleReplacementPlugin(

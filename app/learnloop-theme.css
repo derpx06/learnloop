@@ -268,3 +268,52 @@
     opacity: 0.8;
   }
 }
+
+/* Older screens still use Tailwind's purple palette. Point it at the brand accent so every screen shares one theme
+   (these variables switch with light/dark through the --ll-* tokens). */
+:root {
+  --color-violet-50: var(--ll-accent-tint);
+  --color-violet-100: var(--ll-accent-tint);
+  --color-violet-200: var(--ll-accent-tint);
+  --color-violet-300: var(--ll-accent);
+  --color-violet-400: var(--ll-accent);
+  --color-violet-500: var(--ll-accent-fill);
+  --color-violet-600: var(--ll-accent-fill);
+  --color-violet-700: var(--ll-accent-hover);
+  --color-violet-800: var(--ll-accent-ink);
+  --color-violet-900: var(--ll-accent-ink);
+  --color-violet-950: var(--ll-accent-tint);
+  --color-purple-50: var(--ll-accent-tint);
+  --color-purple-100: var(--ll-accent-tint);
+  --color-purple-200: var(--ll-accent-tint);
+  --color-purple-300: var(--ll-accent);
+  --color-purple-400: var(--ll-accent);
+  --color-purple-500: var(--ll-accent-fill);
+  --color-purple-600: var(--ll-accent-fill);
+  --color-purple-700: var(--ll-accent-hover);
+  --color-purple-800: var(--ll-accent-ink);
+  --color-purple-900: var(--ll-accent-ink);
+  --color-purple-950: var(--ll-accent-tint);
+  --color-indigo-50: var(--ll-accent-tint);
+  --color-indigo-100: var(--ll-accent-tint);
+  --color-indigo-200: var(--ll-accent-tint);
+  --color-indigo-300: var(--ll-accent);
+  --color-indigo-400: var(--ll-accent);
+  --color-indigo-500: var(--ll-accent-fill);
+  --color-indigo-600: var(--ll-accent-fill);
+  --color-indigo-700: var(--ll-accent-hover);
+  --color-indigo-800: var(--ll-accent-ink);
+  --color-indigo-900: var(--ll-accent-ink);
+  --color-indigo-950: var(--ll-accent-tint);
+  --color-fuchsia-50: var(--ll-accent-tint);
+  --color-fuchsia-100: var(--ll-accent-tint);
+  --color-fuchsia-200: var(--ll-accent-tint);
+  --color-fuchsia-300: var(--ll-accent);
+  --color-fuchsia-400: var(--ll-accent);
+  --color-fuchsia-500: var(--ll-accent-fill);
+  --color-fuchsia-600: var(--ll-accent-fill);
+  --color-fuchsia-700: var(--ll-accent-hover);
+  --color-fuchsia-800: var(--ll-accent-ink);
+  --color-fuchsia-900: var(--ll-accent-ink);
+  --color-fuchsia-950: var(--ll-accent-tint);
+}

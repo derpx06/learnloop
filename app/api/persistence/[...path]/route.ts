@@ -483,7 +483,7 @@ async function responseErrorCode(response: Response): Promise<string> {
   return typeof payload?.error?.code === 'string' ? payload.error.code : '-';
 }
 
-export async function handlePersistenceRequest(
+async function handlePersistenceRequest(
   request: Request,
   deps: PersistenceRequestDeps = {},
 ): Promise<Response> {
