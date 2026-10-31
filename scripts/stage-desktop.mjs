@@ -5,6 +5,7 @@
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { assertNoSymlinks, flattenNodeModules } from './flatten-node-modules.mjs';
 import { relinkStandalone } from './relink-standalone.mjs';
 
 const root = process.cwd();
@@ -27,6 +28,11 @@ if (bad.length) {
   process.exit(1);
 }
 console.log(`server links OK (${fixed} rewritten as relative)`);
+// Windows installers cannot carry symlinks (and real folders survive any copy): turn the pnpm-style module store into an
+// ordinary nested node_modules, then fail the build if a single symlink is left anywhere in the server.
+const flat = flattenNodeModules(server);
+assertNoSymlinks(server);
+console.log(`server modules flattened: ${flat.packages} packages, ${flat.nested} nested for version conflicts, no symlinks left`);
 cpSync(path.join(root, '.next', 'static'), path.join(server, '.next', 'static'), { recursive: true });
 cpSync(path.join(root, 'public'), path.join(server, 'public'), { recursive: true });
 
