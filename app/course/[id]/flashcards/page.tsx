@@ -104,11 +104,11 @@ function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
             transition={{ duration: 0.18, ease: 'easeOut' }}
             className={
               flipped
-                ? 'absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 p-8 shadow-lg dark:border-violet-900 dark:from-violet-950/60 dark:to-fuchsia-950/40'
+                ? 'absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-primary/50 bg-gradient-to-br from-violet-50 to-fuchsia-50 p-8 shadow-lg dark:border-primary/50 dark:from-violet-950/60 dark:to-fuchsia-950/40'
                 : 'absolute inset-0 flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-800 dark:bg-slate-900'
             }
           >
-            <span className="mb-4 text-[11px] font-semibold uppercase tracking-widest text-violet-500">
+            <span className="mb-4 text-[11px] font-semibold uppercase tracking-widest text-primary">
               {flipped ? t('study.answer') : t('study.question')}
             </span>
             <MathText
@@ -148,7 +148,7 @@ function FlashcardDeck({ cards: initial }: { cards: Flashcard[] }) {
           onClick={() => go(1)}
           disabled={index === cards.length - 1}
           aria-label={t('study.next')}
-          className="flex size-11 items-center justify-center rounded-full bg-violet-600 text-white shadow-sm transition hover:bg-violet-700 disabled:opacity-40"
+          className="flex size-11 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:opacity-90 disabled:opacity-40"
         >
           <ChevronRight className="size-5" />
         </button>

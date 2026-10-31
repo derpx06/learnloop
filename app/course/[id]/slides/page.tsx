@@ -174,7 +174,7 @@ function SlideDeck({ slides }: { slides: CourseSlide[] }) {
           onClick={() => go(1)}
           disabled={index === slides.length - 1}
           aria-label={t('study.next')}
-          className="flex size-11 items-center justify-center rounded-full bg-violet-600 text-white shadow-sm transition hover:bg-violet-700 disabled:opacity-40"
+          className="flex size-11 items-center justify-center rounded-full bg-primary text-white shadow-sm transition hover:opacity-90 disabled:opacity-40"
         >
           <ChevronRight className="size-5" />
         </button>
@@ -191,7 +191,7 @@ function SlideDeck({ slides }: { slides: CourseSlide[] }) {
             className={cn(
               'relative w-32 shrink-0 overflow-hidden rounded-lg border-2 bg-white transition',
               i === index
-                ? 'border-violet-500 shadow-md'
+                ? 'border-primary/50 shadow-md'
                 : 'border-transparent opacity-70 hover:opacity-100',
             )}
             style={{ aspectRatio: `${1 / ratioOf(s)}` }}

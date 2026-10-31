@@ -107,7 +107,7 @@ export default function CourseHubPage() {
             >
               <Link
                 href={mode.href}
-                className="group flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-violet-700"
+                className="group flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-primary/50"
               >
                 <div
                   className={cn(
@@ -127,7 +127,7 @@ export default function CourseHubPage() {
                       ? t('study.modes.slides.description', { n: course.slideCount })
                       : t(`study.modes.${mode.key}.description`)}
                 </p>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-violet-600 dark:text-violet-400">
+                <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary dark:text-primary">
                   {t('study.start')}
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                 </span>

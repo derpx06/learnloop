@@ -51,10 +51,7 @@ export function StudyShell({
 }) {
   return (
     <div className="relative min-h-full w-full overflow-x-hidden bg-background">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute top-0 left-1/4 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-purple-500/10 blur-3xl" />
-      </div>
+      <div className="pointer-events-none absolute inset-0 overflow-hidden"></div>
       <div className="relative mx-auto flex w-full max-w-4xl flex-col px-4 pt-6 pb-16 md:px-8 md:pt-10">
         <Link
           href={backHref}
@@ -80,7 +77,7 @@ export function StudyShell({
 export function StudyLoading({ label }: { label: string }) {
   return (
     <div className="flex flex-col items-center gap-3 py-24 text-muted-foreground">
-      <Loader2 className="size-8 animate-spin text-violet-500" />
+      <Loader2 className="size-8 animate-spin text-primary" />
       <p className="text-sm">{label}</p>
     </div>
   );
@@ -96,7 +93,7 @@ export function StudyError({ message, onRetry }: { message: string; onRetry?: ()
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-full bg-violet-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-violet-700"
+          className="rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
         >
           {t('study.retry')}
         </button>
@@ -153,8 +150,8 @@ export const progressDot = (active: boolean, done: boolean) =>
   cn(
     'h-1.5 rounded-full transition-all',
     active
-      ? 'w-6 bg-violet-500'
+      ? 'w-6 bg-primary'
       : done
-        ? 'w-1.5 bg-violet-300'
+        ? 'w-1.5 bg-primary/40'
         : 'w-1.5 bg-slate-300 dark:bg-slate-700',
   );

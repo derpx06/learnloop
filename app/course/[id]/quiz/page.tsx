@@ -1,10 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { motion } from 'motion/react';
-import { Check, RotateCcw, Trophy, X } from 'lucide-react';
+import { Check, RotateCcw, X } from 'lucide-react';
+
+import { Confetti } from '@/components/play/confetti';
+import { NeoBadge, poseForScore } from '@/components/play/neo-badge';
+import { usePlayStore } from '@/lib/store/play';
 
 import {
   MathText,
@@ -52,6 +56,11 @@ function QuizRunner({ questions, hubHref }: { questions: StudyQuizQuestion[]; hu
 
   const score = questions.filter((q) => picked[q.id] === q.answer).length;
 
+  // Finishing earns a bonus on top of the 10 XP per right answer; a perfect round earns more.
+  useEffect(() => {
+    if (finished) usePlayStore.getState().award(5 + (score === questions.length ? 20 : 0));
+  }, [finished, score, questions.length]);
+
   const restart = () => {
     setIndex(0);
     setPicked({});
@@ -64,15 +73,16 @@ function QuizRunner({ questions, hubHref }: { questions: StudyQuizQuestion[]; hu
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="mx-auto flex w-full max-w-xl flex-col items-center rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900"
+        className="relative mx-auto flex w-full max-w-xl flex-col items-center rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white">
-          <Trophy className="size-7" />
+        {pct >= 80 && <Confetti />}
+        <div className="mb-4">
+          <NeoBadge {...poseForScore(score / questions.length)} size={80} />
         </div>
         <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
           {t('study.quizDone')}
         </h2>
-        <p className="mt-2 text-4xl font-bold text-violet-600 dark:text-violet-400">{pct}%</p>
+        <p className="mt-2 text-4xl font-bold text-primary dark:text-primary">{pct}%</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {t('study.scoreLine', { score, total: questions.length })}
         </p>
@@ -80,7 +90,7 @@ function QuizRunner({ questions, hubHref }: { questions: StudyQuizQuestion[]; hu
           <button
             type="button"
             onClick={restart}
-            className="inline-flex items-center gap-1.5 rounded-full bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
             <RotateCcw className="size-4" />
             {t('study.tryAgain')}
@@ -132,11 +142,14 @@ function QuizRunner({ questions, hubHref }: { questions: StudyQuizQuestion[]; hu
                 key={i}
                 type="button"
                 disabled={answered}
-                onClick={() => setPicked((p) => ({ ...p, [q.id]: i }))}
+                onClick={() => {
+                  setPicked((p) => ({ ...p, [q.id]: i }));
+                  if (i === q.answer) usePlayStore.getState().award(10);
+                }}
                 className={cn(
                   'flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition',
                   !answered &&
-                    'border-slate-200 hover:border-violet-300 hover:bg-violet-50/60 dark:border-slate-700 dark:hover:border-violet-700 dark:hover:bg-violet-950/30',
+                    'border-slate-200 hover:border-primary/50 hover:bg-primary/10 dark:border-slate-700 dark:hover:border-primary/50 dark:hover:bg-primary/10',
                   answered &&
                     isCorrect &&
                     'border-emerald-400 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100',
@@ -202,7 +215,7 @@ function QuizRunner({ questions, hubHref }: { questions: StudyQuizQuestion[]; hu
             type="button"
             disabled={!answered}
             onClick={() => (isLast ? setFinished(true) : setIndex((i) => i + 1))}
-            className="rounded-full bg-violet-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-violet-700 disabled:opacity-40"
+            className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
           >
             {isLast ? t('study.seeResults') : t('study.next')}
           </button>

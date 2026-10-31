@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import type { SettingsSection } from '@/lib/types/settings';
@@ -32,6 +32,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
+  // Search lives on Home: go there (if needed) and focus the course search.
+  const focusSearch = useCallback(() => {
+    if (pathname === '/') {
+      window.dispatchEvent(new Event('ll:focus-search'));
+      return;
+    }
+    try {
+      sessionStorage.setItem('ll-focus-search', '1');
+    } catch {
+      /* storage unavailable: just navigate */
+    }
+    router.push('/');
+  }, [pathname, router]);
+
   const openSettings = (section?: SettingsSection) => {
     setSettingsSection(section);
     setSettingsLoaded(true);
@@ -54,6 +68,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        focusSearch();
+        return;
+      }
       const want =
         e.key === ',' ? 'Ctrl+,' : `Ctrl+${e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
       const item = RAIL_ITEMS.find((i) => i.key === want);
@@ -67,14 +86,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [router]);
+  }, [router, focusSearch]);
 
   const crumb =
     pathname === '/' ? 'Home' : (CRUMBS.find(([p]) => pathname.startsWith(p))?.[1] ?? '');
 
   return (
     <div className="ll-shell">
-      <TitleBar crumb={crumb} online={online} />
+      <TitleBar crumb={crumb} online={online} onSearch={focusSearch} />
       <div className="flex min-h-0 flex-1">
         <Rail onSettings={() => openSettings()} />
         <main className="ll-sheet">{children}</main>

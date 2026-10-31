@@ -257,6 +257,22 @@ function HomePage() {
   // into it (entered via the move-menu's "new folder" entry).
   const [createAndMoveTarget, setCreateAndMoveTarget] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // The titlebar search (and Ctrl+K) asks Home to focus its course search.
+  useEffect(() => {
+    const focus = () => searchRef.current?.focus();
+    window.addEventListener('ll:focus-search', focus);
+    try {
+      if (sessionStorage.getItem('ll-focus-search')) {
+        sessionStorage.removeItem('ll-focus-search');
+        setTimeout(focus, 400);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    return () => window.removeEventListener('ll:focus-search', focus);
+  }, []);
 
   const loadClassrooms = async () => {
     try {
@@ -901,6 +917,7 @@ function HomePage() {
               style={{ color: 'var(--ll-ink-3)' }}
             />
             <input
+              ref={searchRef}
               type="search"
               value={searchQuery}
               onChange={(e) => {

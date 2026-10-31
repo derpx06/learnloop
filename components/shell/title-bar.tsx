@@ -9,7 +9,15 @@ const OFFLINE = { en: 'Offline · all good', hi: 'ऑफ़लाइन · स�
 const ONLINE = { en: 'Online', hi: 'ऑनलाइन' };
 const noopSubscribe = () => () => {};
 
-export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) {
+export function TitleBar({
+  crumb,
+  online,
+  onSearch,
+}: {
+  crumb: string;
+  online: boolean;
+  onSearch: () => void;
+}) {
   const { locale } = useI18n();
   const lang = locale.startsWith('hi') ? 'hi' : 'en';
   // The Electron bridge only exists in the browser: reading it during render would make the server and client
@@ -45,8 +53,11 @@ export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) 
         )}
       </div>
       <div className="flex min-w-[180px] shrink basis-[400px] items-center">
-        <div
-          className="ll-nodrag flex h-[26px] flex-1 items-center gap-2 rounded-full pl-3 pr-1.5"
+        <button
+          type="button"
+          onClick={onSearch}
+          aria-label={SEARCH[lang]}
+          className="ll-nodrag flex h-[26px] flex-1 items-center gap-2 rounded-full pl-3 pr-1.5 text-left"
           style={{ background: 'var(--ll-surface)', color: 'var(--ll-ink-2)' }}
         >
           <Search className="size-[13px]" />
@@ -57,7 +68,7 @@ export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) 
           >
             Ctrl K
           </span>
-        </div>
+        </button>
       </div>
       <div className="flex flex-1 items-center justify-end gap-3 pr-2">
         <div
@@ -76,7 +87,11 @@ export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) 
       </div>
       {desktop && !mac && (
         <div className="ll-nodrag flex shrink-0">
-          <button className="ll-win-btn" aria-label="Minimize" onClick={() => desktop.win.minimize()}>
+          <button
+            className="ll-win-btn"
+            aria-label="Minimize"
+            onClick={() => desktop.win.minimize()}
+          >
             <Minus className="size-3.5" />
           </button>
           <button
@@ -86,7 +101,11 @@ export function TitleBar({ crumb, online }: { crumb: string; online: boolean }) 
           >
             <Square className="size-[11px]" />
           </button>
-          <button className="ll-win-btn close" aria-label="Close" onClick={() => desktop.win.close()}>
+          <button
+            className="ll-win-btn close"
+            aria-label="Close"
+            onClick={() => desktop.win.close()}
+          >
             <X className="size-[15px]" />
           </button>
         </div>
