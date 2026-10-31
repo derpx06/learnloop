@@ -33,6 +33,11 @@ Security hardening, dead-code removal, packaged-path fixes, logo and icons, priv
 - Gate: installer launches, creates the database, opens Home, generates a course with a Gemini key, plays it, survives restart.
 - Measure: startup time, idle memory, installer size (`scripts/measure-startup.mjs`). Record in `electron/PERF.md`.
 
+**Update (2026-10-31, later):** 
+- Security: Next 16.3.3 -> 16.4.3 (several critical RCE advisories), sharp, undici, js-yaml, prosemirror-view, MCP SDK and pinned patched transitive packages: production audit 202 -> 48 advisories, 0 critical (the 6 high left are build-time tooling that is not shipped). Unit tests: 21 files / 134 tests pass. Dev mode on 16.4.3 verified.
+- Packaged app last verified end to end on Next 16.3.3 (17 of 18 steps; the one failure, a CSP rule for blob: URLs, was fixed afterwards). **A production build and full 18-step run on 16.4.3 has not completed locally**: the development laptop's swap is full and `next build` is killed. Run it in Desktop CI (or on a machine with 8 GB free) before shipping.
+- Launch reliability: launcher (`pnpm desktop:start`), doctor (`pnpm desktop:doctor`), single-instance focus, log file, self-healing database password.
+
 ### R2: Beta-blocking product work (3 to 5 days)
 Order by user impact:
 1. **Setup wizard polish**: provider test buttons ("Test connection"), clear errors for bad keys / quota (we saw 401/403/quota in this project).
