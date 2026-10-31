@@ -341,6 +341,9 @@ await step('13', 'Shell: rail shortcuts, settings dialog, theme and Hindi', asyn
   await page.waitForURL(/\/whiteboards/, { timeout: 8000 });
   await page.keyboard.press('Control+1');
   await page.waitForURL(`${base}/`, { timeout: 8000 });
+  await page.keyboard.press('Control+3'); // Study opens the latest course's study page
+  await page.waitForURL(/\/course\//, { timeout: 8000 });
+  await page.goto(`${base}/`);
   await page.keyboard.press('Control+k');
   await sleep(800);
   check(await page.getByPlaceholder(/search courses/i).evaluate((el) => el === document.activeElement), 'Ctrl+K did not focus the course search');
