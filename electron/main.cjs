@@ -40,10 +40,15 @@ const LOADING_HTML = page(`
   <div class="box"><div class="ring"></div><h1>Starting LearnLoop</h1><p id="s">Getting things ready…</p></div>`);
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Tells the person what the app is doing while the loading page is up. */
-const setStatus = (text) =>
+let statusText = 'Getting things ready…';
+const applyStatus = () =>
   win?.webContents
-    .executeJavaScript(`document.getElementById('s') && (document.getElementById('s').textContent = ${JSON.stringify(text)})`)
+    .executeJavaScript(`document.getElementById('s') && (document.getElementById('s').textContent = ${JSON.stringify(statusText)})`)
     .catch(() => {});
+const setStatus = (text) => {
+  statusText = text;
+  applyStatus();
+};
 
 const getFreePort = () =>
   new Promise((resolve, reject) => {
@@ -295,6 +300,7 @@ function createWindow() {
   win.webContents.on('will-navigate', stay);
   win.webContents.on('will-redirect', stay);
 
+  win.webContents.on('did-finish-load', applyStatus); // a message set before the page existed still shows
   win.loadURL(LOADING_HTML);
   return win;
 }
