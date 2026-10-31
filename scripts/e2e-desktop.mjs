@@ -241,33 +241,37 @@ await step('07', 'Folders: create, course moves in, rename, delete', async () =>
   return 'folder created';
 });
 
-await step('08', 'Course hub and player: slide renders and narration audio really loads', async () => {
+await step('08', 'Course hub and player: slide renders and narration really plays', async () => {
   await page.goto(`${base}/course/${stageId}`);
   await page.getByText('How do you want to study?').waitFor({ timeout: 30_000 });
   await shot('08-hub');
-  const audio = [];
-  const onResponse = async (res) => {
-    const type = res.headers()['content-type'] ?? '';
-    if (type.startsWith('audio/') || type.includes('wav') || /\/(tts|narration|audio)/i.test(res.url())) {
-      const body = await res.body().catch(() => Buffer.alloc(0));
-      audio.push({ type, bytes: body.length, riff: body.subarray(0, 4).toString() });
-    }
-  };
-  page.on('response', onResponse);
+  // Narration may come from the network or from the cached copy as a blob: URL, so watch the media element itself.
+  await page.addInitScript(() => {
+    window.__media = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      window.__media.push(this);
+      return play.apply(this, args);
+    };
+  });
   await page.goto(`${base}/classroom/${stageId}`);
   await page.waitForSelector('text=/CURRENT SCENE/i', { timeout: 60_000 });
   await sleep(2500);
   await shot('08-player');
-  if (!audio.length) {
+  const heard = () =>
+    page.evaluate(() => window.__media.map((m) => ({ d: Math.round((m.duration || 0) * 10) / 10, t: Math.round(m.currentTime * 10) / 10, src: String(m.currentSrc || m.src).slice(0, 12) })));
+  let media = await heard();
+  if (!media.some((m) => m.t > 0)) {
     const play = page.locator('button:has(svg.lucide-play), button[aria-label*="lay" i]').first();
     if (await play.count()) await play.click().catch(() => {});
+    for (let i = 0; i < 25 && !(await heard()).some((m) => m.t > 0.5); i++) await sleep(1000);
+    media = await heard();
   }
-  for (let i = 0; i < 25 && !audio.length; i++) await sleep(1000);
-  page.off('response', onResponse);
   check((await page.locator('body').innerText()).length > 80, 'player has almost no text');
-  check(audio.length > 0, 'no narration audio was requested while the lesson played');
-  check(audio.some((a) => a.bytes > 5000), `audio too small: ${JSON.stringify(audio.slice(0, 2))}`);
-  return `${audio.length} audio response(s), largest ${Math.max(...audio.map((a) => a.bytes))} bytes (${audio[0].riff === 'RIFF' ? 'WAV' : audio[0].type})`;
+  check(media.length > 0, 'no narration audio element was played');
+  check(media.some((m) => m.d > 0.5 && m.t > 0), `audio never advanced: ${JSON.stringify(media.slice(0, 3))}`);
+  const best = media.reduce((x, y) => (y.d > x.d ? y : x));
+  return `${media.length} audio play(s); longest ${best.d}s, reached ${best.t}s (${best.src})`;
 });
 
 await step('09', 'Study quiz: answer every question, see the result, XP and Neo reaction', async () => {

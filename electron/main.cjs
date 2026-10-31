@@ -43,6 +43,32 @@ const getFreePort = () =>
     });
   });
 
+const isPortFree = (port) =>
+  new Promise((resolve) => {
+    const s = net.createServer();
+    s.once('error', () => resolve(false));
+    s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
+  });
+
+/**
+ * The window's address is http://127.0.0.1:<port>, and the browser keeps localStorage and IndexedDB (XP, theme, language,
+ * cached lesson audio) per address, port included. A new random port on every launch would wipe all of it, so the port is
+ * chosen once, saved, and reused; a new one is picked only if another program has taken it.
+ */
+async function stablePort() {
+  fs.mkdirSync(RUNTIME_DIR(), { recursive: true, mode: 0o700 });
+  const file = path.join(RUNTIME_DIR(), 'server-port');
+  try {
+    const saved = Number(fs.readFileSync(file, 'utf8'));
+    if (saved >= 1024 && saved < 65536 && (await isPortFree(saved))) return saved;
+  } catch {
+    /* first run */
+  }
+  const port = await getFreePort();
+  fs.writeFileSync(file, String(port), { mode: 0o600 });
+  return port;
+}
+
 /**
  * A random secret kept in userData as a 0600 file. It is plain on purpose: the OS keychain can change under us
  * (a reset keyring, another app name, a moved profile) and then an encrypted file becomes unreadable and locks the
@@ -101,7 +127,7 @@ async function boot() {
     return;
   }
 
-  PORT = Number(process.env.LEARNLOOP_PORT) || (await getFreePort());
+  PORT = Number(process.env.LEARNLOOP_PORT) || (await stablePort());
   TOKEN = crypto.randomBytes(32).toString('hex');
   APP_URL = `http://127.0.0.1:${PORT}`;
   const dbPort = await getFreePort();
@@ -279,6 +305,13 @@ async function shutdown() {
   await db?.stop().catch(() => {});
   fs.rmSync(path.join(RUNTIME_DIR(), 'runtime.json'), { force: true });
 }
+
+// embedded-postgres registers its own exit hook, which calls a callback Electron's exit event never provides and so
+// prints an unhandled rejection at shutdown. The app already stops the database itself (shutdown()), so drop only that one.
+process.on('unhandledRejection', (err) => {
+  if (String(err && err.message).includes('done is not a function')) return;
+  console.error('[learnloop] unhandled rejection:', err);
+});
 
 if (!ATTACH && !app.requestSingleInstanceLock()) app.quit();
 
