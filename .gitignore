@@ -104,3 +104,7 @@ e2e/__screenshots-619/
 *.tsbuildinfo
 /dist/
 /build/
+
+# Eval results (generated)
+/eval/*/results/
+/eval/orchestration/results-*/

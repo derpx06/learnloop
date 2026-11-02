@@ -155,7 +155,17 @@ async function main() {
   const runDir = createRunDir(OUTPUT_DIR, inferenceModelStr);
   console.log(`Output: ${runDir}`);
 
-  const results = await Promise.all(cases.map((tc) => runCase(tc, aiCall, judgeModel)));
+  // A few at a time: 50 at once trips the provider's per-minute quota and turns quota errors into failures.
+  const results: EvalResult[] = new Array(cases.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Number(process.env.EVAL_CONCURRENCY ?? 6) }, async () => {
+      while (next < cases.length) {
+        const i = next++;
+        results[i] = await runCase(cases[i], aiCall, judgeModel);
+      }
+    }),
+  );
 
   const reportPath = writeReport(runDir, results, {
     inferenceModel: inferenceModelStr,

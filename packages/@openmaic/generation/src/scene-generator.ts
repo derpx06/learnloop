@@ -30,7 +30,7 @@ import type {
   UserRequirements,
   WidgetOutline,
 } from './outline-types.js';
-import { DEFAULT_LANGUAGE_DIRECTIVE } from './outline-generator.js';
+import { DEFAULT_LANGUAGE_DIRECTIVE, resolveLanguageDirective } from './outline-generator.js';
 import { postProcessInteractiveHtml } from './interactive-post-processor.js';
 import { findInteractiveScriptSyntaxFailure } from './interactive-script-validator.js';
 import { parseActionsFromStructuredOutput } from './action-parser.js';
@@ -260,8 +260,7 @@ export async function generateSceneContent(
     editDirective,
     baselineContent,
   } = options;
-  // English only for now: stored stages may carry an older, non-English directive.
-  const languageDirective = DEFAULT_LANGUAGE_DIRECTIVE;
+  const languageDirective = resolveLanguageDirective(options.languageDirective);
 
   // Unified path for interactive scenes (both normal and ultra mode)
   if (outline.type === 'interactive') {
@@ -1857,7 +1856,7 @@ export async function generateSceneActions(
   options: SceneActionsOptions = {},
 ): Promise<Action[]> {
   const { ctx, agents, userProfile } = options;
-  const languageDirective = DEFAULT_LANGUAGE_DIRECTIVE; // English only for now
+  const languageDirective = resolveLanguageDirective(options.languageDirective);
   const log = options.logger ?? noopGenerationLogger;
   const agentsText = formatAgentsForPrompt(agents);
 

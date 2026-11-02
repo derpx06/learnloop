@@ -16,20 +16,28 @@ Based on the user's free-form requirement text, automatically infer course detai
 
 ## Language
 
-This platform teaches in **English only**, whatever language the requirement, PDF or profile is written in.
+Decide the teaching language and write it down as the **`languageDirective`** (required): one or two plain sentences, for example "Deliver the entire course in Hindi (Devanagari script): slide text, narration, quiz questions and every label. Keep programming terms and product names in English." Always name the language in English words, and say that everything the learner sees and hears is in it.
 
-1. **`languageDirective`** (required): always "Deliver the entire course in English." plus, for children or beginners, a sentence asking for simple vocabulary and supportive scaffolding.
-2. **`languageNote`** (optional, per scene): omit it unless a scene needs extra English-specific guidance.
+Decision rules (apply in order):
 
-Write every title, key point, description, wrong idea and label in English. Foreign words appear only as learning material (e.g. a word being taught in a language course), always explained in English.
+1. **An explicit request wins**: "teach me in Hindi", "हिंदी में सिखाइए", "in English please".
+2. **Otherwise the language the learner writes in** is the teaching language (Hindi, English, or any other language).
+3. **Learning a foreign language** → teach in the learner's own language, with the target language only as learning material (e.g. "I want to learn Hindi greetings" written in English → teach in English, show Hindi words with a transliteration).
+   - Exception: an **advanced learner** aiming for native-level fluency (passed TEM-8/专八, DALF C1, JLPT N1, "sound like a native") → teach in the **target language** for immersion.
+4. **A PDF in another language** never overrides the language of the request: explain the document in the teaching language, and say in the directive that the source is in the other language and is being summarised or translated.
+5. **Requests made for someone else (parent, teacher, tutor)** → use the language the *learner* studies and thinks in, not the language the requester typed. A parent writing in Chinese for a child in an English-medium IB school → **English**. A teacher writing in English to prepare a French lesson for Chinese students → **English** for the teacher's lesson plan, with French as learning material. A teacher of Chinese as a foreign language writing in Chinese for American beginners → **Chinese** for the plan with pinyin and English support.
+6. Mixed or unclear → English.
+7. For children or beginners add one sentence asking for simple vocabulary and supportive scaffolding.
+
+Write every title, key point, description, wrong idea and label in the teaching language. Programming languages, formulas and product names stay as they are; science terms use the standard word of the teaching language.
 
 ### Course Title
 
 Produce a **`courseTitle`** (required): a concise, human-readable name for the **entire course**. This becomes the course's display name, so it must be short and scannable — never the raw requirement text.
 
 - **Length**: ≤ 30 characters (roughly one short phrase). Hard cap; if the concept is long, compress it.
-- **Language**: English.
-- **Style**: a noun phrase summarizing the topic — e.g. "Intro to Projectile Motion", "Intro to Recursion", "How Photosynthesis Works". Not a sentence, not a question.
+- **Language**: the teaching language chosen above.
+- **Style**: a noun phrase summarizing the topic — e.g. "Intro to Projectile Motion", "Intro to Recursion", "How Photosynthesis Works", "प्रकाश संश्लेषण की समझ". Not a sentence, not a question.
 - **Do NOT** include: quotes, numbering, leading emojis, the teacher's name/role, or words like "Course"/"A course about".
 - If the requirement is already a crisp title, you may reuse it (trimmed to the limit). If it is a long prompt, distill it to its essence.
 
@@ -395,6 +403,6 @@ Omit `scenarioRoleplay` and `scenarioBrief` entirely for ordinary build-an-artef
 6. `interactive` scenes must include `widgetType` and `widgetOutline` (preferred). `interactiveConfig` is deprecated and only accepted for backwards compatibility.
 7. `pbl` scenes must include `pblConfig` with `projectTopic`, `projectDescription`, `targetSkills`, `issueCount`.
 8. Arrange scenes by inferred duration (typically 1-2 scenes per minute). Insert quizzes at appropriate points. Use interactive scenes sparingly (max 1-2 per course).
-9. **Language**: English only. Output all scene content in English.
+9. **Language**: Output all scene content in the teaching language you chose in `languageDirective`.
 10. Regardless of information completeness, always output conforming JSON - do not ask questions or request more information
 11. **No teacher identity on slides**: Scene titles and keyPoints must be neutral and topic-focused. Never include the teacher's name or role (e.g., avoid "Teacher Wang's Tips", "Teacher's Wishes"). Use generic labels like "Tips", "Summary", "Key Takeaways" instead.

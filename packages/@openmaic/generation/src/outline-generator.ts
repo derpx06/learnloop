@@ -17,9 +17,19 @@ import type { ImageMapping, PdfImage, SceneOutline, UserRequirements } from './o
 import type { AICallFn, GenerationResult } from './pipeline-types.js';
 import { buildPrompt, PROMPT_IDS } from './prompts/index.js';
 
-// English only for now: every course uses this directive, whatever the model infers.
+// Used when a request gives no usable directive (older courses, a model that left it out): English.
 export const DEFAULT_LANGUAGE_DIRECTIVE =
   'Deliver the entire course in English: slide text, narration, quiz questions, and every label, button and message in interactive pages. Do not use any other language.';
+
+/**
+ * The teaching-language directive for a course: what the outline model inferred from the request (an explicit
+ * "in Hindi", or the language the learner wrote in), tidied to one short line; English when it gave none.
+ */
+export function resolveLanguageDirective(raw: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_LANGUAGE_DIRECTIVE;
+  const line = raw.replace(/\s+/g, ' ').trim();
+  return line.length >= 12 && line.length <= 400 ? line : DEFAULT_LANGUAGE_DIRECTIVE;
+}
 
 export interface OutlinePromptContext {
   pdfText?: string;
@@ -167,7 +177,7 @@ export async function generateSceneOutlinesFromRequirements(
       languageDirective = DEFAULT_LANGUAGE_DIRECTIVE;
       rawOutlines = parsed;
     } else if (parsed && parsed.outlines) {
-      languageDirective = DEFAULT_LANGUAGE_DIRECTIVE;
+      languageDirective = resolveLanguageDirective(parsed.languageDirective);
       const rawTitle = parsed.courseTitle;
       courseTitle =
         typeof rawTitle === 'string' && rawTitle.trim() ? rawTitle.trim().slice(0, 120) : undefined;

@@ -75,6 +75,7 @@ export type {
 
 export {
   DEFAULT_LANGUAGE_DIRECTIVE,
+  resolveLanguageDirective,
   applyOutlineFallbacks,
   buildOutlinePrompt,
   generateSceneOutlinesFromRequirements,

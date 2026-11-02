@@ -163,6 +163,15 @@ function retryReason(error: unknown): string {
   return message || 'retryable error';
 }
 
+/** A provider's per-minute quota (429 / RESOURCE_EXHAUSTED): seconds-long waits cannot clear it. */
+function isRateLimited(error: unknown, seen = new Set<unknown>()): boolean {
+  if (!error || seen.has(error)) return false;
+  seen.add(error);
+  if (statusCodeFrom(error) === 429) return true;
+  if (/too many requests|rate limit|resource.?exhausted|quota/i.test(messageFrom(error))) return true;
+  return unwrapErrors(error).some((nested) => isRateLimited(nested, seen));
+}
+
 function retryDelayMs(
   attempt: number,
   baseDelayMs: number,
@@ -217,7 +226,11 @@ export async function withGenerationRetry<T>(
         throw error;
       }
 
-      const nextDelayMs = retryDelayMs(attempt, baseDelayMs, maxDelayMs, random);
+      let nextDelayMs = retryDelayMs(attempt, baseDelayMs, maxDelayMs, random);
+      // Rate limits reset by the minute: wait 8s, 16s, 32s, then up to 60s before trying again.
+      if (isRateLimited(error)) {
+        nextDelayMs = Math.max(nextDelayMs, Math.min(60_000, 8_000 * 2 ** (attempt - 1)));
+      }
       await options.onRetry?.({
         label: options.label,
         attempt,

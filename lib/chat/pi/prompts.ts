@@ -1,5 +1,5 @@
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
-import { DEFAULT_LANGUAGE_DIRECTIVE } from '@openmaic/generation';
+import { resolveLanguageDirective } from '@openmaic/generation';
 import type { AgentConfig } from '@/lib/orchestration/registry/types';
 import { resolveSceneOutline } from '@/lib/agent/client/resolve-scene-outline';
 import { buildPeerContextSection } from '@/lib/orchestration/summarizers/peer-context';
@@ -366,9 +366,9 @@ function buildLengthGuidelines(role: string): string {
   ].join('\n');
 }
 
-// English only for now: the stored directive is ignored, so older courses also answer in English.
-function buildLanguageConstraint(_langDirective?: string): string {
-  return `# Language (CRITICAL)\n${DEFAULT_LANGUAGE_DIRECTIVE}`;
+// The course's own directive (English when an older course has none).
+function buildLanguageConstraint(langDirective?: string): string {
+  return `# Language (CRITICAL)\n${resolveLanguageDirective(langDirective)}\nIf the learner explicitly asks you to answer in another language, answer in that language from then on.`;
 }
 
 const WHITEBOARD_DRAW_ACTIONS = [

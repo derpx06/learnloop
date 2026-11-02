@@ -50,8 +50,7 @@ export async function POST(req: NextRequest) {
       serverManaged,
     } = await resolveModelFromRequest(req, body, 'quiz-grade');
 
-    // English only for now.
-    const systemPrompt = `You are a professional educational assessor. Grade the student's answer and provide brief feedback.
+    const systemPrompt = `You are a professional educational assessor. Grade the student's answer and provide brief feedback. Write the feedback in the language of the question.
 You must reply in the following JSON format only (no other content):
 {"score": <integer from 0 to ${points}>, "comment": "<one or two sentences of feedback>"}`;
 

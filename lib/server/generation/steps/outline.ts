@@ -28,6 +28,7 @@ import {
 import type { AgentInfo } from '@openmaic/generation';
 import {
   DEFAULT_LANGUAGE_DIRECTIVE,
+  resolveLanguageDirective,
   parseJsonResponse,
   withLearnerBrief,
 } from '@openmaic/generation';
@@ -682,9 +683,9 @@ async function streamOutlines(
 
         // Try to extract language directive early
         if (!languageDirective) {
-          // English only for now: announce the fixed directive once the model has written its own.
-          if (extractLanguageDirective(fullText)) {
-            languageDirective = DEFAULT_LANGUAGE_DIRECTIVE;
+          const inferred = extractLanguageDirective(fullText);
+          if (inferred) {
+            languageDirective = resolveLanguageDirective(inferred);
             emit({ type: 'languageDirective', data: languageDirective });
           }
         }
@@ -820,7 +821,7 @@ async function streamOutlines(
   return {
     // Replace sequential gen_img_N/gen_vid_N with globally unique IDs
     outlines: uniquifyMediaElementIds(parsedOutlines),
-    languageDirective: DEFAULT_LANGUAGE_DIRECTIVE,
+    languageDirective: languageDirective ?? DEFAULT_LANGUAGE_DIRECTIVE,
     courseTitle: courseTitle || undefined,
     taskEngineMode,
     ...(diagnosisMap ? { diagnosisMap } : {}),
