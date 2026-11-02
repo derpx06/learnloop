@@ -100,7 +100,7 @@ async function launch() {
   const t0 = Date.now();
   app = await electron.launch({
     executablePath: exe,
-    args: ['--no-sandbox', `--user-data-dir=${profile}`],
+    args: ['--no-sandbox', '--ozone-platform=x11', `--user-data-dir=${profile}`],
     env: { ...process.env },
     timeout: 60_000,
   });
@@ -162,7 +162,14 @@ await step('01', 'Boot a fresh profile and open the window', async () => {
   startMs = await launch();
   await page.waitForLoadState('domcontentloaded');
   await shot('01-boot');
-  return `${(startMs / 1000).toFixed(1)}s to window`;
+  // A screenshot works even for a window that was never shown, so ask for visibility itself.
+  let shown = false;
+  for (let i = 0; i < 20 && !shown; i++) {
+    shown = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible() && !w.isMinimized()));
+    if (!shown) await sleep(500);
+  }
+  check(shown, 'the window exists but is not visible on screen');
+  return `${(startMs / 1000).toFixed(1)}s to a visible window`;
 });
 
 await step('02', 'First run: dialog stays hidden when model + voice are configured; replay shows real state', async () => {
@@ -361,6 +368,77 @@ await step('13', 'Shell: rail shortcuts, settings dialog, theme and Hindi', asyn
   const max = await page.evaluate(() => window.desktop?.platform);
   check(max, 'preload bridge missing');
   return 'shortcuts, settings, Hindi all work';
+});
+
+await step('19', 'Lecture chat: ask the teacher a question in the player and get a streamed answer', async () => {
+  await page.goto(`${base}/classroom/${stageId}`);
+  await page.waitForSelector('text=/CURRENT SCENE/i', { timeout: 60_000 });
+  await sleep(1500);
+  const answered = page.waitForResponse((r) => r.url().includes('/api/chat') && r.request().method() === 'POST', { timeout: 90_000 });
+  answered.catch(() => {}); // a failure below must not become an unhandled rejection that kills the run
+  // labelled "Text input" in newer builds; the chat-bubble icon button in older ones
+  await page.locator('button[aria-label="Text input"], button:has(svg.lucide-message-square)').last().click({ timeout: 15_000 });
+  const box = page.getByPlaceholder('Type your message...');
+  await box.fill('In one short sentence, why do plants need sunlight?');
+  await box.press('Enter');
+  const res = await answered;
+  check(res.status() === 200, `chat: HTTP ${res.status()}`);
+  const body = await res.text();
+  check(!/"type":"error"/.test(body), `chat stream carried an error: ${(/"type":"error".{0,160}/.exec(body) ?? [''])[0]}`);
+  const events = (body.match(/"type":"(text_delta|agent_start|action)"/g) ?? []).length;
+  check(events >= 3, `chat stream had only ${events} content events`);
+  await sleep(2500);
+  await shot('19-chat');
+  return `${events} streamed events, no error`;
+});
+
+await step('20', 'Whiteboard tutor: ask in text and the tutor draws on the board', async () => {
+  await page.goto(`${base}/course/${stageId}/whiteboard`);
+  const ask = page.getByPlaceholder('Ask, learn, brainstorm, draw');
+  await ask.waitFor({ timeout: 90_000 });
+  const count = () => page.locator('.tl-shape').count();
+  const before = await count();
+  await ask.fill('Draw a simple labelled box for the sun and an arrow to a box for the plant.');
+  await ask.press('Enter');
+  let after = before;
+  for (let i = 0; i < 90 && after <= before; i++) {
+    await sleep(1000);
+    after = await count();
+  }
+  await sleep(1500);
+  await shot('20-whiteboard-tutor');
+  check(after > before, `the tutor drew nothing (${before} shapes before, ${after} after)`);
+  return `${after - before} shape(s) drawn`;
+});
+
+await step('21', 'Export a course as a zip and import it back: same scenes and narration', async () => {
+  const stagesBefore = (await api('/api/stages')).body.stages.length;
+  const orig = (await api(`/api/stages/${stageId}`)).body;
+  await page.goto(`${base}/classroom/${stageId}`);
+  await page.waitForSelector('text=/CURRENT SCENE/i', { timeout: 60_000 });
+  await page.locator('button[aria-label="Export PPTX"]').click();
+  const dl = page.waitForEvent('download', { timeout: 120_000 });
+  await page.getByText('Export Classroom ZIP').click();
+  const file = await (await dl).path();
+  const bytes = statSync(file).size;
+  check(bytes > 20_000, `exported zip is only ${bytes} bytes`);
+  await page.goto(`${base}/`);
+  await page.locator('input[type="file"][accept=".zip"]').setInputFiles(file);
+  let stages = stagesBefore;
+  for (let i = 0; i < 60 && stages <= stagesBefore; i++) {
+    await sleep(1000);
+    stages = (await api('/api/stages')).body.stages.length;
+  }
+  check(stages === stagesBefore + 1, `import did not add a course (${stagesBefore} -> ${stages})`);
+  const list = (await api('/api/stages')).body.stages;
+  const imported = list.find((x) => x.id !== stageId && x.name === orig.stage.name) ?? list.find((x) => x.id !== stageId);
+  const copy = (await api(`/api/stages/${imported.id}`)).body;
+  check(copy.scenes.length === orig.scenes.length, `scene count ${orig.scenes.length} -> ${copy.scenes.length}`);
+  const speech = (d) => d.scenes.flatMap((sc) => sc.actions ?? []).filter((a) => a.type === 'speech').length;
+  check(speech(copy) === speech(orig), `speech actions ${speech(orig)} -> ${speech(copy)}`);
+  await shot('21-imported');
+  await api(`/api/stages/${imported.id}`, { method: 'DELETE' });
+  return `${(bytes / 1024) | 0} KB zip, ${copy.scenes.length} scenes and ${speech(copy)} narrations restored`;
 });
 
 await step('14', 'Persistence: restart the app, data and settings are still there', async () => {

@@ -33,10 +33,28 @@ function setupLogFile() {
   }
 }
 
-// Weak-laptop defaults: no GPU process.
-app.disableHardwareAcceleration();
-// Wayland sessions can paint a frameless window blank with the GPU off; XWayland is reliable.
-if (process.platform === 'linux' && process.env.DISPLAY) app.commandLine.appendSwitch('ozone-platform', 'x11');
+// Wayland sessions never paint a frameless, GPU-less window (the app runs and shows nothing). XWayland is reliable,
+// but Chromium reads the display backend from the command line before any script runs, so setting it from here
+// is too late: start once more with the flag. Skipped when the flag is already given or a test driver is attached.
+const NEEDS_X11_RESTART =
+  process.platform === 'linux' &&
+  Boolean(process.env.DISPLAY) &&
+  !process.env.LEARNLOOP_NO_REEXEC &&
+  !process.argv.some((a) => /^--(ozone-platform|remote-debugging|inspect)/.test(a));
+if (NEEDS_X11_RESTART) {
+  const child = require('node:child_process').spawn(process.execPath, ['--ozone-platform=x11', ...process.argv.slice(1)], {
+    stdio: 'inherit',
+    env: { ...process.env, LEARNLOOP_NO_REEXEC: '1' },
+  });
+  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => child.kill(sig));
+  child.on('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 0)));
+  child.on('error', () => process.exit(1));
+} else {
+  // Weak-laptop defaults: no GPU process.
+  app.disableHardwareAcceleration();
+}
+// The first copy only waits for the second: it must not take the single-instance lock or open anything.
+if (NEEDS_X11_RESTART) return; // eslint-disable-line no-useless-return -- ends this module (CommonJS wrapper)
 
 const logger = setupLogFile();
 const ROOT = path.join(__dirname, '..');
