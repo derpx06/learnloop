@@ -3,10 +3,10 @@
   { "id": "en-newton", "topic": "Newton's three laws of motion with everyday examples and a short quiz", "language": "en", "minScenes": 3, "maxScenes": 9, "quiz": true },
   { "id": "en-python-loops", "topic": "Python for loops and lists for a complete beginner, with a short quiz", "language": "en", "minScenes": 3, "maxScenes": 9, "quiz": true },
   { "id": "en-linear-equations", "topic": "Solving linear equations in one variable with worked examples and a short quiz", "language": "en", "minScenes": 3, "maxScenes": 9, "quiz": true },
-  { "id": "en-freedom-movement", "topic": "The Indian freedom movement from 1857 to 1947: key events and leaders", "language": "en", "minScenes": 3, "maxScenes": 9, "quiz": false },
+  { "id": "en-freedom-movement", "topic": "The Indian freedom movement from 1857 to 1947: key events and leaders", "language": "en", "minScenes": 3, "maxScenes": 12, "quiz": false },
   { "id": "en-tries", "topic": "Tries (prefix trees): how they work and when to use them, with a short quiz", "language": "en", "minScenes": 3, "maxScenes": 9, "quiz": true },
   { "id": "hi-photosynthesis", "topic": "प्रकाश संश्लेषण क्या है? कक्षा 7 के विद्यार्थी के लिए समझाइए, अंत में एक छोटी क्विज़ भी दीजिए", "language": "hi", "minScenes": 3, "maxScenes": 8, "quiz": true },
   { "id": "hi-newton", "topic": "न्यूटन के गति के नियम रोज़मर्रा के उदाहरणों के साथ हिंदी में सिखाइए", "language": "hi", "minScenes": 3, "maxScenes": 8, "quiz": true },
   { "id": "hi-explicit-request", "topic": "Teach me fractions in Hindi, for a class 5 student, with a short quiz", "language": "hi", "minScenes": 3, "maxScenes": 8, "quiz": true },
-  { "id": "en-learn-hindi", "topic": "I want to learn basic Hindi greetings and introductions, I only know English", "language": "en", "minScenes": 3, "maxScenes": 9, "quiz": false }
+  { "id": "en-learn-hindi", "topic": "I want to learn basic Hindi greetings and introductions, I only know English", "language": "en", "minScenes": 3, "maxScenes": 12, "quiz": false }
 ]

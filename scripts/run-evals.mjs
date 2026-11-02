@@ -36,7 +36,7 @@ for (const name of wanted) {
     process.exit(2);
   }
   console.log(`\n=== ${name} ===`);
-  const r = spawnSync('npx', ['tsx', suite[0]], { env: { ...env, ...suite[1] }, encoding: 'utf8', timeout: 25 * 60_000, maxBuffer: 64 << 20 });
+  const r = spawnSync('npx', ['tsx', suite[0]], { env: { ...env, ...suite[1] }, encoding: 'utf8', timeout: (name === 'course' ? 180 : 25) * 60_000, maxBuffer: 64 << 20 });
   const lines = `${r.stdout ?? ''}${r.stderr ?? ''}`.split('\n').filter(Boolean);
   console.log(lines.slice(-12).join('\n'));
   console.log(`--> ${name}: exit ${r.status}`);

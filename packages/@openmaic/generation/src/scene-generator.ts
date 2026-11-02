@@ -980,6 +980,7 @@ async function generateQuizContent(
     const options = isText ? undefined : normalizeQuizOptions(q.options);
     return {
       ...q,
+      question: typeof q.question === 'string' ? stripStrayMathDelimiter(q.question) : q.question,
       id: q.id || `q_${nanoid(8)}`,
       options,
       answer: isText
@@ -1059,6 +1060,17 @@ type NormalizedQuizOption = { value: string; label: string };
  * `label` are kept as provided — a letter in `label` with content in `value`
  * is not swapped.
  */
+/**
+ * A model sometimes leaves one math delimiter behind ("त्वरण चार गुना हो जाएगा$."), which the renderer then
+ * shows as a stray symbol or an unclosed formula. When a text has an odd number of unescaped `$`, drop the last.
+ */
+export function stripStrayMathDelimiter(text: string): string {
+  const marks = [...text.matchAll(/(?<!\\)\$/g)];
+  if (marks.length % 2 === 0) return text;
+  const at = marks[marks.length - 1].index!;
+  return text.slice(0, at) + text.slice(at + 1);
+}
+
 export function normalizeQuizOptions(
   options: unknown[] | undefined,
 ): NormalizedQuizOption[] | undefined {
@@ -1068,14 +1080,16 @@ export function normalizeQuizOptions(
     const letter = String.fromCharCode(65 + index); // A, B, C, D...
 
     if (typeof opt === 'string') {
-      return { value: letter, label: opt };
+      return { value: letter, label: stripStrayMathDelimiter(opt) };
     }
 
     if (typeof opt === 'object' && opt !== null) {
       const obj = opt as Record<string, unknown>;
       return {
         value: typeof obj.value === 'string' ? obj.value : letter,
-        label: typeof obj.label === 'string' ? obj.label : String(obj.value || obj.text || letter),
+        label: stripStrayMathDelimiter(
+          typeof obj.label === 'string' ? obj.label : String(obj.value || obj.text || letter),
+        ),
       };
     }
 

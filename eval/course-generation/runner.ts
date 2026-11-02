@@ -8,6 +8,8 @@
  *
  * Env: EVAL_JUDGE_MODEL (default slot:quiz-grade), EVAL_ONLY=<id,id>, EVAL_CONCURRENCY (default 2),
  *      EVAL_PROFILE_SRC (default ~/.config/LearnLoop, supplies openmaic.yml + credentials/adc.json)
+ *      EVAL_PROFILE_DIR=<app profile>  generate INTO the real app profile (for example ~/.config/LearnLoop) so the courses
+ *      appear in the library, filed in a folder called "AI quality check". Close the app first (single instance).
  * Output: eval/course-generation/results/<timestamp>/report.md (+ one json per course)
  */
 import { _electron as electron } from '@playwright/test';
@@ -25,7 +27,8 @@ const root = process.cwd();
 const exe = path.join(root, 'dist', 'linux-unpacked', 'learnloop');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const outDir = path.join(root, 'eval/course-generation/results', stamp);
-const work = path.join(outDir, 'profile');
+const persistent = process.env.EVAL_PROFILE_DIR ? path.resolve(process.env.EVAL_PROFILE_DIR) : null;
+const work = persistent ?? path.join(outDir, 'profile');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let base = '';
@@ -41,7 +44,10 @@ function prepareProfile() {
   const home = process.env.EVAL_PROFILE_SRC ?? path.join(homedir(), '.config', 'LearnLoop');
   symlinkSync(readlinkSync(path.join(home, 'credentials', 'adc.json')), path.join(work, 'credentials', 'adc.json'));
   const yml = readFileSync(path.join(home, 'openmaic.yml'), 'utf8').replaceAll(path.join(home, 'credentials', 'adc.json'), path.join(work, 'credentials', 'adc.json'));
-  writeFileSync(path.join(work, 'openmaic.yml'), yml, { mode: 0o600 });
+  // Text quality is what this eval measures; narration audio only adds minutes of speech-quota waiting.
+  // EVAL_AUDIO=1 keeps the speech slot.
+  const text = process.env.EVAL_AUDIO === '1' ? yml : yml.replace(/^\s+tts:.*\n?/m, '');
+  writeFileSync(path.join(work, 'openmaic.yml'), text, { mode: 0o600 });
 }
 
 async function generate(c: Case) {
@@ -92,6 +98,8 @@ function hardChecks(c: Case, scenes: Scene[]): { checks: Check[]; speech: string
   const allSpeech = scenes.flatMap(speechOf);
   add('every slide has narration (>= 20 characters)', slides.length > 0 && slides.every((s) => speechOf(s).join(' ').trim().length >= 20), `${slides.filter((s) => speechOf(s).join(' ').trim().length < 20).length} slide(s) without`);
   add('every scene has a title', scenes.every((s) => (s.title ?? '').trim().length > 0));
+  const cut = allSpeech.filter((t) => t.trim() && !/[.!?।…"”')\]]$/.test(t.trim()));
+  add('narration ends in complete sentences', cut.length === 0, cut[0] ? `e.g. "...${cut[0].trim().slice(-40)}"` : undefined);
   const junk = allSpeech.filter((t) => SPOKEN_JUNK.test(t));
   add('narration is speakable (no markdown, symbols or links)', junk.length === 0, junk[0] ? `e.g. "${junk[0].slice(0, 80)}"` : undefined);
   const words = allSpeech.join(' ').split(/\s+/).filter(Boolean).length;
@@ -111,6 +119,8 @@ function hardChecks(c: Case, scenes: Scene[]): { checks: Check[]; speech: string
     else if (q.type === 'single' && q.answer.length !== 1) bad.push(`"${q.question.slice(0, 40)}": single choice with ${q.answer.length} answers`);
     else if (new Set((q.options ?? []).map((o) => o.label.trim())).size !== values.length) bad.push(`"${q.question.slice(0, 40)}": duplicate options`);
   }
+  const strayMath = quizzes.flatMap((s) => s.content?.questions ?? []).flatMap((q) => [q.question, ...(q.options ?? []).map((o) => o.label)]).filter((t) => (t.match(/(?<!\\)\$/g)?.length ?? 0) % 2 === 1);
+  if (quizzes.length) add('quiz text has no stray math symbol', strayMath.length === 0, strayMath[0] ? `e.g. "${strayMath[0].slice(0, 60)}"` : undefined);
   if (quizzes.length) add('quiz questions are valid (answer present, among options)', bad.length === 0, bad.slice(0, 2).join('; '));
   return { checks, speech: allSpeech };
 }
@@ -119,12 +129,12 @@ function hardChecks(c: Case, scenes: Scene[]): { checks: Check[]; speech: string
 async function judge(model: Awaited<ReturnType<typeof resolveEvalModel>>['model'], c: Case, scenes: Scene[]): Promise<Judge | null> {
   const digest = scenes
     .map((s, i) => {
-      const talk = (s.actions ?? []).filter((a) => a.type === 'speech').map((a) => a.text).join(' ').slice(0, 900);
+      const talk = (s.actions ?? []).filter((a) => a.type === 'speech').map((a) => a.text).join(' ').slice(0, 4000);
       const qs = (s.content?.questions ?? []).map((q) => `Q: ${q.question} | options: ${(q.options ?? []).map((o) => `${o.value}=${o.label}`).join('; ')} | answer: ${(q.answer ?? []).join(',')}`).join('\n');
       return `[${i + 1}] ${s.type.toUpperCase()}: ${s.title}\n${talk}${qs ? `\n${qs}` : ''}`;
     })
     .join('\n\n')
-    .slice(0, 14000);
+    .slice(0, 40000);
   const system = 'You are a strict teaching-quality reviewer. Reply with JSON only.';
   const user = `A learner asked: "${c.topic}". The expected teaching language is ${c.language === 'hi' ? 'Hindi' : 'English'}.
 Here is the generated course (titles, narration, quizzes):
@@ -147,52 +157,9 @@ Return {"accuracy":n,"pedagogy":n,"narration":n,"quiz":n,"language":n,"notes":"o
   }
 }
 
-async function main() {
-  const all = JSON.parse(readFileSync(path.join(root, 'eval/course-generation/scenarios/cases.json'), 'utf8')) as Case[];
-  const only = process.env.EVAL_ONLY?.split(',').map((s) => s.trim());
-  const cases = only ? all.filter((c) => only.includes(c.id)) : all;
-  const { model: judgeModel } = await resolveEvalModel('EVAL_JUDGE_MODEL', 'slot:quiz-grade');
-  mkdirSync(outDir, { recursive: true });
-  prepareProfile();
-  console.log(`Course generation eval: ${cases.length} course(s), output ${path.relative(root, outDir)}`);
+type Row = { c: Case; secs?: number; error?: string; checks: Check[]; judge: Judge | null };
 
-  const app = await electron.launch({ executablePath: exe, args: ['--no-sandbox', `--user-data-dir=${work}`], env: process.env as Record<string, string>, timeout: 60_000 });
-  const page = await app.firstWindow();
-  await page.waitForURL(/127\.0\.0\.1/, { timeout: 90_000 });
-  const rt = JSON.parse(readFileSync(path.join(work, 'runtime', 'runtime.json'), 'utf8'));
-  base = `http://127.0.0.1:${rt.port}`;
-  token = rt.token;
-
-  type Row = { c: Case; secs?: number; error?: string; checks: Check[]; judge: Judge | null };
-  const rows: Row[] = [];
-  const queue = [...cases];
-  const conc = Number(process.env.EVAL_CONCURRENCY ?? 2);
-  try {
-    await Promise.all(
-      Array.from({ length: conc }, async () => {
-        for (let c = queue.shift(); c; c = queue.shift()) {
-          try {
-            const { stageId, secs } = await generate(c);
-            const doc = (await api(`/api/stages/${stageId}`)).body as { scenes: Scene[] };
-            const { checks } = hardChecks(c, doc.scenes);
-            const j = await judge(judgeModel, c, doc.scenes);
-            writeFileSync(path.join(outDir, `${c.id}.json`), JSON.stringify(doc, null, 1));
-            rows.push({ c, secs, checks, judge: j });
-            console.log(`${checks.every((k) => k.ok) ? 'PASS' : 'FAIL'} ${c.id} (${secs}s) ${checks.filter((k) => !k.ok).map((k) => k.name).join(' | ')}`);
-          } catch (err) {
-            const error = String((err as Error)?.message ?? err).slice(0, 300);
-            rows.push({ c, error, checks: [], judge: null });
-            console.log(`FAIL ${c.id}: ${error}`);
-          }
-        }
-      }),
-    );
-  } finally {
-    await app.close().catch(() => {});
-    await sleep(2500);
-    rmSync(path.join(work, 'credentials'), { recursive: true, force: true }); // never leave a credentials link in results
-  }
-
+function writeReport(rows: Row[]) {
   rows.sort((a, b) => a.c.id.localeCompare(b.c.id));
   const passed = rows.filter((r) => !r.error && r.checks.every((k) => k.ok)).length;
   const avg = (k: keyof Omit<Judge, 'notes'>) => {
@@ -216,7 +183,75 @@ async function main() {
   ];
   writeFileSync(path.join(outDir, 'report.md'), lines.join('\n'));
   console.log(`\nPassed ${passed}/${rows.length}. Report: ${path.relative(root, path.join(outDir, 'report.md'))}`);
-  process.exit(passed === rows.length ? 0 : 1);
+}
+
+async function main() {
+  const all = JSON.parse(readFileSync(path.join(root, 'eval/course-generation/scenarios/cases.json'), 'utf8')) as Case[];
+  const only = process.env.EVAL_ONLY?.split(',').map((s) => s.trim());
+  const cases = only ? all.filter((c) => only.includes(c.id)) : all;
+  const { model: judgeModel } = await resolveEvalModel('EVAL_JUDGE_MODEL', 'slot:quiz-grade');
+  mkdirSync(outDir, { recursive: true });
+  if (process.env.EVAL_REJUDGE) {
+    // Score courses saved by an earlier run (no app, no generation): EVAL_REJUDGE=<results folder>
+    const rows: Array<{ c: Case; checks: Check[]; judge: Judge | null }> = [];
+    for (const c of cases) {
+      const doc = JSON.parse(readFileSync(path.join(process.env.EVAL_REJUDGE, `${c.id}.json`), 'utf8')) as { scenes: Scene[] };
+      rows.push({ c, checks: hardChecks(c, doc.scenes).checks, judge: await judge(judgeModel, c, doc.scenes) });
+      console.log(`${rows[rows.length - 1].checks.every((k) => k.ok) ? 'PASS' : 'FAIL'} ${c.id}`);
+    }
+    writeReport(rows);
+    process.exit(0);
+  }
+  if (!persistent) prepareProfile();
+  console.log(`Course generation eval: ${cases.length} course(s), output ${path.relative(root, outDir)}`);
+
+  const app = await electron.launch({ executablePath: exe, args: ['--no-sandbox', `--user-data-dir=${work}`], env: process.env as Record<string, string>, timeout: 60_000 });
+  const page = await app.firstWindow();
+  await page.waitForURL(/127\.0\.0\.1/, { timeout: 90_000 });
+  const rt = JSON.parse(readFileSync(path.join(work, 'runtime', 'runtime.json'), 'utf8'));
+  base = `http://127.0.0.1:${rt.port}`;
+  token = rt.token;
+
+  // In the real profile, file every course in one folder so the learner can find them.
+  let folderId: string | null = null;
+  if (persistent) {
+    const f = await api('/api/folders', { method: 'POST', body: JSON.stringify({ name: 'AI quality check' }) });
+    folderId = f.body?.folder?.id ?? null;
+  }
+
+  const rows: Row[] = [];
+  const queue = [...cases];
+  const conc = Number(process.env.EVAL_CONCURRENCY ?? 2);
+  try {
+    await Promise.all(
+      Array.from({ length: conc }, async () => {
+        for (let c = queue.shift(); c; c = queue.shift()) {
+          try {
+            const { stageId, secs } = await generate(c);
+            const doc = (await api(`/api/stages/${stageId}`)).body as { scenes: Scene[] };
+            const { checks } = hardChecks(c, doc.scenes);
+            const j = await judge(judgeModel, c, doc.scenes);
+            writeFileSync(path.join(outDir, `${c.id}.json`), JSON.stringify(doc, null, 1));
+            if (folderId) await api('/api/folders/members', { method: 'POST', body: JSON.stringify({ stageId, folderId }) });
+            rows.push({ c, secs, checks, judge: j });
+            console.log(`${checks.every((k) => k.ok) ? 'PASS' : 'FAIL'} ${c.id} (${secs}s) ${checks.filter((k) => !k.ok).map((k) => k.name).join(' | ')}`);
+          } catch (err) {
+            const error = String((err as Error)?.message ?? err).slice(0, 300);
+            rows.push({ c, error, checks: [], judge: null });
+            console.log(`FAIL ${c.id}: ${error}`);
+          }
+        }
+      }),
+    );
+  } finally {
+    await app.close().catch(() => {});
+    await sleep(2500);
+    if (!persistent) rmSync(path.join(work, 'credentials'), { recursive: true, force: true }); // never leave a credentials link in results
+  }
+
+  writeReport(rows);
+  process.exit(rows.every((r) => !r.error && r.checks.every((k) => k.ok)) ? 0 : 1);
+
 }
 
 main().catch((err) => {

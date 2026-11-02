@@ -14,7 +14,9 @@ export {
   generateWidgetContent,
   PBLGenerationError,
   repairInteractiveHtml,
+  normalizeQuizOptions,
   resolveImageIds,
+  stripStrayMathDelimiter,
 } from './scene-generator.js';
 export type {
   SceneActionsOptions,
