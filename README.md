@@ -1,7 +1,7 @@
 # LearnLoop AI
 <img width="1728" height="1064" alt="image" src="https://github.com/user-attachments/assets/ea71476d-1b08-432e-9270-f2421063e955" />
 
-An AI learning platform by Team CodeCrafts, built for Vortexa 3.0. Give it a topic and it builds a full course for you: slides, narrated video lessons, and a live whiteboard tutor you can talk to.
+An AI learning platform. Give it a topic and it builds a full course for you: slides, narrated video lessons, and a live whiteboard tutor you can talk to.
 
 ## What we built
 
